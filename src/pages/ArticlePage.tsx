@@ -549,8 +549,8 @@ const ArticlePage = () => {
         )}
 
         {/* ── Share Bar ───────────────────────────────────────────────────── */}
-        <div className="flex items-center gap-3 mb-12 py-5 border-y border-border/40 animate-fade-in-up" style={{ animationDelay: "0.3s" }}>
-          <span className="text-[10px] font-bold font-body text-muted-foreground mr-1 uppercase tracking-[0.15em] flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-3 mb-12 py-5 border-y border-border/40 animate-fade-in-up" style={{ animationDelay: "0.3s" }}>
+          <span className="text-[10px] font-bold font-body text-muted-foreground uppercase tracking-[0.15em] flex items-center gap-1.5">
             <Share2 className="h-3.5 w-3.5" />
             Share
           </span>
