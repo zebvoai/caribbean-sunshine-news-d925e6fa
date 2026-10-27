@@ -343,28 +343,14 @@ const ArticlePage = () => {
   const articlePath = slug ? `/news/${slug}` : "";
   const shareUrl = `https://www.dominicanews.dm${articlePath}`;
 
-  const shareFacebook = () =>
-    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, "_blank");
+  const shareFacebook = () => openShare(facebookShareUrl(shareUrl));
 
-  const shareTwitter = () =>
-    window.open(
-      `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(article?.title || "")}`,
-      "_blank"
-    );
+  const shareTwitter = () => openShare(twitterShareUrl(shareUrl, article?.title || ""));
 
   const handleShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: article?.title || "", url: shareUrl });
-      } catch { /* user cancelled */ }
-    } else {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        toast({ title: "Link copied!", description: shareUrl });
-      } catch {
-        toast({ title: "Copy failed", description: "Please copy the URL manually.", variant: "destructive" });
-      }
-    }
+    const ok = await copyText(shareUrl);
+    if (ok) toast({ title: "Link copied!", description: shareUrl });
+    else toast({ title: "Copy failed", description: "Please copy the URL manually.", variant: "destructive" });
   };
 
   // ── Loading state ──────────────────────────────────────────────────────────
