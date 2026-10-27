@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import SplashLoader from "./components/SplashLoader";
 import DelayedLoader from "./components/DelayedLoader";
+import ScrollToTop from "./components/ScrollToTop";
 import Index from "./pages/Index";
 import { lazyRoute, lazyNamed, installLinkPrefetch, prefetchAllRoutesWhenIdle } from "./lib/routePrefetch";
 
@@ -73,6 +74,7 @@ const App = () => {
         <Sonner />
         {showSplash && <SplashLoader onFinish={hideSplash} />}
         <BrowserRouter>
+          <ScrollToTop />
           <Suspense fallback={<DelayedLoader delay={200} />}>
           <Routes>
             <Route path="/" element={<Index />} />

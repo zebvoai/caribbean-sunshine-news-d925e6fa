@@ -1,3 +1,4 @@
+import { copyText, openShare, facebookShareUrl, twitterShareUrl } from "@/lib/share";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -107,17 +108,11 @@ const LiveUpdatePage = () => {
 
   // Share
   const shareUrl = `https://www.dominicanews.dm/live/${slug}`;
-  const shareFacebook = () =>
-    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, "_blank");
-  const shareTwitter = () =>
-    window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(update?.title || "")}`, "_blank");
+  const shareFacebook = () => openShare(facebookShareUrl(shareUrl));
+  const shareTwitter = () => openShare(twitterShareUrl(shareUrl, update?.title || ""));
   const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast({ title: "Link copied", description: "Article link copied to clipboard" });
-    } catch {
-      toast({ title: "Copy failed", variant: "destructive" });
-    }
+    if (await copyText(shareUrl)) toast({ title: "Link copied", description: "Article link copied to clipboard" });
+    else toast({ title: "Copy failed", variant: "destructive" });
   };
 
   if (loading) {
