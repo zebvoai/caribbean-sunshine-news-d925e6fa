@@ -18,6 +18,13 @@ const SiteHeader = () => {
     timeZone: "America/Dominica",
   });
 
+  const todayShort = new Date().toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "America/Dominica",
+  });
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
@@ -35,7 +42,7 @@ const SiteHeader = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-[10px] font-body font-semibold tracking-[0.15em] uppercase text-primary-foreground">
           <span className="opacity-90 flex items-center gap-1.5 truncate">
             <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground/40 flex-shrink-0" />
-            <span className="truncate">{today}</span>
+            <span className="truncate"><span className="hidden sm:inline">{today}</span><span className="sm:hidden">{todayShort}</span></span>
           </span>
           <DominicaInfoStrip />
         </div>
