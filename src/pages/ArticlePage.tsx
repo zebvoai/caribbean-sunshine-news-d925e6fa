@@ -1,3 +1,4 @@
+import { copyText, openShare, facebookShareUrl, twitterShareUrl } from "@/lib/share";
 import { useEffect, useState, useRef, useCallback } from "react";
 
 import { useParams, Link, useNavigate } from "react-router-dom";
