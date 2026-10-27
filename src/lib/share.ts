@@ -26,11 +26,16 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-// Open synchronously within the tap so mobile browsers don't block it.
-// If the popup is blocked, navigate in the same tab (opens the app on mobile).
+// Reserve one tab synchronously. Passing noopener to window.open returns null
+// even when the tab opens, which would incorrectly trigger a second navigation.
 export function openShare(url: string) {
-  const w = window.open(url, "_blank", "noopener,noreferrer");
-  if (!w) window.location.href = url;
+  const w = window.open("about:blank", "_blank");
+  if (!w) {
+    window.location.assign(url);
+    return;
+  }
+  w.opener = null;
+  w.location.replace(url);
 }
 
 export const facebookShareUrl = (u: string) =>
