@@ -99,7 +99,7 @@ const DominicaInfoStrip = () => {
         <span className="opacity-60 normal-case tracking-normal">AST</span>
       </span>
       {weather && weatherInfo && (
-        <span className="relative group flex items-center gap-1.5 cursor-default">
+        <span className="relative group flex items-center gap-1.5 cursor-default whitespace-nowrap">
           <span className="opacity-40">•</span>
           <weatherInfo.Icon className="h-3.5 w-3.5" />
           <span className="tabular-nums">{weather.temp}°C</span>
