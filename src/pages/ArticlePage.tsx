@@ -557,7 +557,7 @@ const ArticlePage = () => {
           <button
             onClick={shareFacebook}
             aria-label="Share on Facebook"
-            className="flex items-center gap-1.5 text-[11px] font-body font-semibold px-4 py-2.5 rounded-xl bg-secondary text-secondary-foreground hover:opacity-90 hover:shadow-md transition-all duration-300"
+            className="flex items-center gap-1.5 text-[11px] font-body font-semibold px-4 py-2.5 rounded-xl bg-secondary text-secondary-foreground hover:opacity-90 hover:shadow-md transition-all duration-300 whitespace-nowrap shrink-0 h-9"
           >
             <Facebook className="h-3.5 w-3.5" />
             Facebook
@@ -565,7 +565,7 @@ const ArticlePage = () => {
           <button
             onClick={shareTwitter}
             aria-label="Share on Twitter"
-            className="flex items-center gap-1.5 text-[11px] font-body font-semibold px-4 py-2.5 rounded-xl bg-foreground/85 text-background hover:opacity-90 hover:shadow-md transition-all duration-300"
+            className="flex items-center gap-1.5 text-[11px] font-body font-semibold px-4 py-2.5 rounded-xl bg-foreground/85 text-background hover:opacity-90 hover:shadow-md transition-all duration-300 whitespace-nowrap shrink-0 h-9"
           >
             <Twitter className="h-3.5 w-3.5" />
             Twitter
@@ -573,7 +573,7 @@ const ArticlePage = () => {
           <button
             onClick={handleShare}
             aria-label="Share"
-            className="flex items-center gap-1.5 text-[11px] font-body font-semibold px-4 py-2.5 rounded-xl border border-border/60 text-foreground hover:bg-muted/60 hover:shadow-sm transition-all duration-300"
+            className="flex items-center gap-1.5 text-[11px] font-body font-semibold px-4 py-2.5 rounded-xl border border-border/60 text-foreground hover:bg-muted/60 hover:shadow-sm transition-all duration-300 whitespace-nowrap shrink-0 h-9"
           >
             <Link2 className="h-3.5 w-3.5" />
             Copy Link
