@@ -92,10 +92,10 @@ const DominicaInfoStrip = () => {
   const weatherInfo = weather ? getWeatherInfo(weather.code) : null;
 
   return (
-    <span className="flex items-center gap-3 text-primary-foreground/90">
-      <span className="flex items-center gap-1.5" title="Dominica time (AST)">
+    <span className="flex items-center gap-3 text-primary-foreground/90 whitespace-nowrap">
+      <span className="flex items-center gap-1.5 whitespace-nowrap" title="Dominica time (AST)">
         <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground/50" />
-        <span className="tabular-nums">{time}</span>
+        <span className="tabular-nums whitespace-nowrap">{time}</span>
         <span className="opacity-60 normal-case tracking-normal">AST</span>
       </span>
       {weather && weatherInfo && (
