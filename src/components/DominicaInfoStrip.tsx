@@ -80,9 +80,22 @@ const DominicaInfoStrip = () => {
     return () => clearInterval(id);
   }, []);
 
+  // Weather is non-critical: fetch only after the page has painted and the browser is idle.
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    const ric = (window as any).requestIdleCallback as ((cb: () => void, o?: { timeout: number }) => number) | undefined;
+    if (ric) {
+      const id = ric(() => setIdle(true), { timeout: 2500 });
+      return () => (window as any).cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => setIdle(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+
   const { data: weather } = useQuery({
     queryKey: ["dominica-weather"],
     queryFn: fetchWeather,
+    enabled: idle,
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchInterval: 15 * 60 * 1000,

@@ -19,6 +19,15 @@ const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`;
 const DEFAULT_DESC =
   "Stay updated with the latest Dominica news, breaking stories, politics, business, and Caribbean updates. Trusted source for accurate and timely news.";
 
+/** Keep "<title> | Dominica News" within ~60 chars (44 + 16-char suffix). */
+function seoTitle(t: string): string {
+  const s = t.trim();
+  if (s.length <= 44) return s;
+  const cut = s.slice(0, 44);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > 28 ? cut.slice(0, sp) : cut).replace(/[\s,:;\-–]+$/, "") + "…";
+}
+
 function esc(s: unknown): string {
   const str = String(s ?? "");
   return str
@@ -88,6 +97,8 @@ function buildHtml(m: {
   body?: string;
   categoryName?: string;
   isBreaking?: boolean;
+  headline?: string;
+  modified?: string;
 }): string {
   const wordCount = m.body ? stripHtml(m.body).split(/\s+/).filter(Boolean).length : 0;
   const readableBody = m.body ? htmlToReadable(m.body) : "";
@@ -97,11 +108,11 @@ function buildHtml(m: {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     mainEntityOfPage: { "@type": "WebPage", "@id": m.url },
-    headline: m.title.replace(` | ${SITE_NAME}`, ""),
+    headline: m.headline || m.title.replace(` | ${SITE_NAME}`, ""),
     description: m.desc,
     image: m.image ? [m.image] : [],
     datePublished: m.date,
-    dateModified: m.date,
+    dateModified: m.modified || m.date,
     wordCount,
     articleSection: m.categoryName || "News",
     author: m.author
@@ -131,13 +142,13 @@ function buildHtml(m: {
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>${m.title}</title>
-<meta name="description" content="${m.desc}"/>
+<title>${esc(m.title)}</title>
+<meta name="description" content="${esc(m.desc)}"/>
 <link rel="canonical" href="${esc(m.url)}"/>
 <meta property="og:type" content="article"/>
 <meta property="og:site_name" content="${SITE_NAME}"/>
-<meta property="og:title" content="${m.title}"/>
-<meta property="og:description" content="${m.desc}"/>
+<meta property="og:title" content="${esc(m.title)}"/>
+<meta property="og:description" content="${esc(m.desc)}"/>
 <meta property="og:image" content="${esc(m.image)}"/>
 <meta property="og:image:secure_url" content="${esc(m.image)}"/>
 <meta property="og:image:width" content="1200"/>
@@ -147,21 +158,21 @@ ${m.date ? `<meta property="article:published_time" content="${esc(m.date)}"/>` 
 ${m.author ? `<meta property="article:author" content="${esc(m.author)}"/>` : ""}
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:site" content="@Dominicanewsdm"/>
-<meta name="twitter:title" content="${m.title}"/>
-<meta name="twitter:description" content="${m.desc}"/>
+<meta name="twitter:title" content="${esc(m.title)}"/>
+<meta name="twitter:description" content="${esc(m.desc)}"/>
 <meta name="twitter:image" content="${esc(m.image)}"/>
-<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>
 </head>
 <body>
 <header>
-<h1>${m.title}</h1>
+<h1>${esc(m.headline || m.title.replace(` | ${SITE_NAME}`, ""))}</h1>
 ${m.author ? `<p>By ${esc(m.author)}</p>` : ""}
 ${m.date ? `<time datetime="${esc(m.date)}">${new Date(m.date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</time>` : ""}
 ${m.categoryName ? `<p>Category: ${esc(m.categoryName)}</p>` : ""}
 </header>
-${m.image !== DEFAULT_IMAGE ? `<img src="${esc(m.image)}" alt="${m.title}" width="1200" height="630"/>` : ""}
+${m.image !== DEFAULT_IMAGE ? `<img src="${esc(m.image)}" alt="${esc(m.title)}" width="1200" height="630"/>` : ""}
 <article>
-${m.desc ? `<p><strong>${m.desc}</strong></p>` : ""}
+${m.desc ? `<p><strong>${esc(m.desc)}</strong></p>` : ""}
 ${readableBody}
 </article>
 <footer>
@@ -259,12 +270,6 @@ Deno.serve(async (req) => {
     "Cache-Control": "public, s-maxage=300, max-age=60",
   };
 
-  const fallback = () =>
-    new Response(
-      buildHtml({ title: SITE_NAME, desc: DEFAULT_DESC, image: DEFAULT_IMAGE, url: pageUrl }),
-      { status: 200, headers }
-    );
-
   try {
     const db = await getDb();
     const doc = await db.collection("articles").findOne(
@@ -273,7 +278,7 @@ Deno.serve(async (req) => {
         projection: {
           title: 1, excerpt: 1, body: 1, content: 1,
           featuredImage: 1, cover_image_url: 1,
-          seo: 1, publishedAt: 1, author: 1,
+          seo: 1, publishedAt: 1, updatedAt: 1, updated_at: 1, author: 1,
           category: 1, categories: 1,
           is_breaking: 1, isBreaking: 1,
         },
@@ -284,13 +289,15 @@ Deno.serve(async (req) => {
     if (!doc) {
       // Unknown article: tell crawlers it's gone (real 404, not a soft 404)
       return new Response(
-        buildHtml({ title: `Page Not Found | ${SITE_NAME}`, desc: DEFAULT_DESC, image: DEFAULT_IMAGE, url: pageUrl }).replace("<head>", '<head>\n<meta name="robots" content="noindex"/>'),
-        { status: 404, headers: { ...headers, "Cache-Control": "public, s-maxage=60, max-age=60" } }
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page Not Found | ${SITE_NAME}</title><meta name="robots" content="noindex, follow"></head><body><h1>Page not found</h1><p><a href="${SITE_URL}/">Back to Dominica News</a></p></body></html>`,
+        { status: 404, headers: { ...headers, "Cache-Control": "no-store" } }
       );
     }
 
-    const title = esc(doc.seo?.metaTitle || doc.title || SITE_NAME);
-    const desc = esc(doc.seo?.metaDescription || doc.excerpt || DEFAULT_DESC);
+    // Raw values: escaped at HTML interpolation, JSON-serialized for schema.
+    const fullTitle = String(doc.seo?.metaTitle || doc.title || SITE_NAME);
+    const title = seoTitle(fullTitle);
+    const desc = String(doc.seo?.metaDescription || doc.excerpt || DEFAULT_DESC);
     const ogImage = getReliableOgImage(doc.featuredImage || doc.cover_image_url);
     const articleBody = doc.body || doc.content || "";
     const categoryName = doc.categories?.name || doc.category || "";
@@ -308,11 +315,13 @@ Deno.serve(async (req) => {
     return new Response(
       buildHtml({
         title: `${title} | ${SITE_NAME}`,
+        headline: String(doc.title || fullTitle),
         desc,
         image: ogImage,
         url: pageUrl,
         date: doc.publishedAt ? new Date(doc.publishedAt).toISOString() : undefined,
-        author: authorName || SITE_NAME,
+        modified: (doc.updatedAt || doc.updated_at) ? new Date(doc.updatedAt || doc.updated_at).toISOString() : undefined,
+        author: authorName || undefined,
         body: articleBody,
         categoryName,
         isBreaking: doc.is_breaking || doc.isBreaking || false,
@@ -321,6 +330,9 @@ Deno.serve(async (req) => {
     );
   } catch (err) {
     console.error("og-proxy error:", err);
-    return fallback();
+    return new Response("Temporarily unavailable", {
+      status: 503,
+      headers: { "Retry-After": "300", "Cache-Control": "no-store" },
+    });
   }
 });

@@ -7,6 +7,14 @@
   ],
   "headers": [
     {
+      "source": "/admin/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/admin",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
       "source": "/api/storage/:path*",
       "headers": [
         {
@@ -108,7 +116,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i)whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|pinterest|applebot|yandex|baiduspider|duckduckbot|seznambot|petalbot"
+          "value": "(?i)whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|pinterest|googlebot|google-inspectiontool|storebot-google|bingbot|applebot|yandex|baiduspider|duckduckbot|seznambot|petalbot"
         }
       ],
       "missing": [

@@ -63,7 +63,7 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
                 height={800}
                 loading={priority ? "eager" : "lazy"}
                 fetchPriority={priority ? "high" : "auto"}
-                decoding={priority ? "sync" : "async"}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={handleError}
                 className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-[1200ms] ease-out"

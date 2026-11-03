@@ -12,7 +12,7 @@ async function fetchResource(resource: string, extra: Record<string, string> = {
       Authorization: `Bearer ${SERVICE_KEY}`,
     },
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`Sitemap resource failed: ${res.status}`);
   return res.json();
 }
 
@@ -151,8 +151,11 @@ ${urls}</urlset>`;
       },
     });
   } catch (e) {
-    return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`, {
-      headers: { "Content-Type": "application/xml" },
+    // Never publish an empty sitemap on failure: tell crawlers to retry later.
+    console.error("sitemap error:", e);
+    return new Response("Sitemap temporarily unavailable", {
+      status: 503,
+      headers: { "Retry-After": "300", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
     });
   }
 });

@@ -112,6 +112,8 @@ const AuthorsPage = () => {
                     {a.avatar_url ? (
                       <img
                         src={a.avatar_url}
+                        width={64}
+                        height={64}
                         alt={`${a.full_name} — ${a.role || "reporter"} at Dominica News`}
                         loading="lazy"
                         className="w-16 h-16 rounded-full object-cover border border-border"

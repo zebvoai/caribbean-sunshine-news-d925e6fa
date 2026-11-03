@@ -28,8 +28,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const html = await upstream.text();
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Cache-Control", "public, s-maxage=300, max-age=60");
-    res.status(upstream.status === 404 ? 404 : 200).send(html);
+    // Pass the real status through so crawlers never see a 200 for missing/failed pages.
+    res.setHeader("Cache-Control", upstream.ok ? "public, s-maxage=300, max-age=60" : "no-store");
+    if (!upstream.ok && upstream.headers.get("retry-after")) res.setHeader("Retry-After", upstream.headers.get("retry-after")!);
+    res.status(upstream.status).send(html);
   } catch {
     res.status(500).send("OG proxy error");
   }

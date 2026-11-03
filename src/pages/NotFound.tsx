@@ -28,7 +28,6 @@ const NotFound = () => {
           content="The page you requested could not be found. Browse the latest news from Dominica and the Caribbean, or explore our main categories."
         />
         <meta name="robots" content="noindex, follow" />
-        <link rel="canonical" href={window.location.origin + window.location.pathname} />
       </Helmet>
 
       <SiteHeader />

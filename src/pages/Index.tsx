@@ -275,6 +275,12 @@ const Index = () => {
           </nav>
         )}
 
+        {isCategory && (
+          <h1 className="font-heading font-bold text-2xl sm:text-3xl md:text-[34px] leading-[1.15] tracking-tight text-foreground -mb-6">
+            {sectionTitle} News in Dominica
+          </h1>
+        )}
+
         {isCategory && catMeta?.intro && (
           <section className="-mt-2 sm:-mt-4 max-w-4xl">
             <p className="text-[14.5px] sm:text-[15px] md:text-base text-muted-foreground font-body leading-[1.7] sm:leading-[1.75]">

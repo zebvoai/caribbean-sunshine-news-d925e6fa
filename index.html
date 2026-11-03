@@ -23,7 +23,12 @@
         ['pointerdown','keydown','scroll','touchstart'].forEach(function (e) {
           window.addEventListener(e, start, { once: true, passive: true });
         });
-        window.addEventListener('load', function () { setTimeout(start, 3000); });
+        // No interaction: wait well past first paint, then load when the browser is idle.
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            (window.requestIdleCallback || function (f) { setTimeout(f, 1); })(start, { timeout: 4000 });
+          }, 7000);
+        });
       })();
     </script>
     <meta name="google-adsense-account" content="ca-pub-5869551342924342" />
@@ -38,7 +43,10 @@
     <link rel="dns-prefetch" href="https://xqzffikjyrdmbuptreyj.supabase.co" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" />
+    <!-- Non-blocking web fonts: metric-matched fallbacks (index.css) render instantly without layout shift -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" /></noscript>
     <title>Dominica News: Latest & Breaking News in Dominica</title>
 
     <meta name="description" data-rh="true" content="Dominica News is the leading independent newsroom in Dominica, with breaking news, politics, business, sports, weather and Caribbean updates every day.">
