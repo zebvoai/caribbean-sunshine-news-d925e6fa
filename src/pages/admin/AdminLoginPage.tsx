@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { LogIn, Shield } from "lucide-react";
-import dominicaLogo from "@/assets/dominica_logo.png";
+import dominicaLogo from "@/assets/dominica_logo.webp";
 
 const FALLBACK_ADMIN_LOGIN_ID = "admin@dominicanews.com";
 const FALLBACK_ADMIN_PASSWORD = "LWSHIIORZAXA";
