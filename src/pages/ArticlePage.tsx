@@ -540,6 +540,8 @@ const ArticlePage = () => {
               referrerPolicy="no-referrer"
               onError={(e) => {
                 const img = e.currentTarget;
+                // Resized versions failed: drop them and fall back to the original file
+                if (img.hasAttribute("srcset")) { img.removeAttribute("srcset"); img.removeAttribute("sizes"); return; }
                 if (retryImageFallback(img)) return;
                 if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
                 img.dataset.fallbackApplied = "true";
