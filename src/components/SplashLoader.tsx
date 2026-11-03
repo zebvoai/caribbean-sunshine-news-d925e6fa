@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import logo from "@/assets/dominica_logo.png";
+import logo from "@/assets/dominica_logo.webp";
 
 const SESSION_KEY = "dominica_splash_shown";
 

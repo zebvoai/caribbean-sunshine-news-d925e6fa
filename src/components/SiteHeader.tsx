@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
-import logoImg from "@/assets/dominica_logo.png";
+import logoImg from "@/assets/dominica_logo.webp";
 import { Input } from "@/components/ui/input";
 import DominicaInfoStrip from "@/components/DominicaInfoStrip";
 

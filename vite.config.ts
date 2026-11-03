@@ -13,6 +13,19 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (/@tiptap|prosemirror/.test(id)) return "editor";
+          if (/recharts|d3-/.test(id)) return "charts";
+          if (/@supabase/.test(id)) return "supabase";
+          if (/react-dom|react-router|scheduler|\/react\//.test(id)) return "react-vendor";
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

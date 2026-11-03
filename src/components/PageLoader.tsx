@@ -1,4 +1,4 @@
-import logo from "@/assets/dominica_logo.png";
+import logo from "@/assets/dominica_logo.webp";
 
 interface PageLoaderProps {
   /** "splash" = full-screen with logo (first visit), "page" = top progress bar */

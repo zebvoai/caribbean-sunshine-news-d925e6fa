@@ -2,7 +2,7 @@ import { Facebook, Instagram, Twitter, ArrowUp, Heart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { mongoApi } from "@/lib/mongoApi";
-import logoImg from "@/assets/dominica_logo.png";
+import logoImg from "@/assets/dominica_logo.webp";
 
 const SiteFooter = () => {
   const { data: categories = [] } = useQuery({

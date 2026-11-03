@@ -20,7 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import dominicaLogo from "@/assets/dominica_logo.png";
+import dominicaLogo from "@/assets/dominica_logo.webp";
 
 const mainNav = [
   { title: "Dashboard", url: "/admin", icon: LayoutDashboard },

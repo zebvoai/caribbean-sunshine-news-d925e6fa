@@ -4,11 +4,10 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import SplashLoader from "./components/SplashLoader";
 import DelayedLoader from "./components/DelayedLoader";
 import ScrollToTop from "./components/ScrollToTop";
 import Index from "./pages/Index";
-import { lazyRoute, lazyNamed, installLinkPrefetch, prefetchAllRoutesWhenIdle } from "./lib/routePrefetch";
+import { lazyRoute, lazyNamed, installLinkPrefetch } from "./lib/routePrefetch";
 
 const starts = (p: string) => (path: string) => path.startsWith(p);
 const is = (p: string) => (path: string) => path === p;
@@ -58,13 +57,9 @@ const AdminBackupPage = A(() => import("./pages/admin/AdminBackupPage"));
 const queryClient = new QueryClient();
 
 const App = () => {
-  const [showSplash, setShowSplash] = useState(true);
-  const hideSplash = useCallback(() => setShowSplash(false), []);
 
   useEffect(() => {
     installLinkPrefetch();
-    const t = setTimeout(prefetchAllRoutesWhenIdle, 2500);
-    return () => clearTimeout(t);
   }, []);
 
   return (
@@ -72,7 +67,6 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        {showSplash && <SplashLoader onFinish={hideSplash} />}
         <BrowserRouter>
           <ScrollToTop />
           <Suspense fallback={<DelayedLoader delay={200} />}>
