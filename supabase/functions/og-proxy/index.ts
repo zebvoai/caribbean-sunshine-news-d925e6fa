@@ -213,7 +213,13 @@ Deno.serve(async (req) => {
     );
 
     console.log("og-proxy lookup:", slug, "found:", !!doc);
-    if (!doc) return fallback();
+    if (!doc) {
+      // Unknown article: tell crawlers it's gone (real 404, not a soft 404)
+      return new Response(
+        buildHtml({ title: `Page Not Found | ${SITE_NAME}`, desc: DEFAULT_DESC, image: DEFAULT_IMAGE, url: pageUrl }).replace("<head>", '<head>\n<meta name="robots" content="noindex"/>'),
+        { status: 404, headers: { ...headers, "Cache-Control": "public, s-maxage=60, max-age=60" } }
+      );
+    }
 
     const title = esc(doc.seo?.metaTitle || doc.title || SITE_NAME);
     const desc = esc(doc.seo?.metaDescription || doc.excerpt || DEFAULT_DESC);

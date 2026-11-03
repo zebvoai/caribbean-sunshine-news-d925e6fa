@@ -28,7 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, s-maxage=300, max-age=60");
-    res.status(200).send(html);
+    res.status(upstream.status === 404 ? 404 : 200).send(html);
   } catch {
     res.status(500).send("OG proxy error");
   }
