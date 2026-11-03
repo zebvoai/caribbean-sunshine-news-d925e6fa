@@ -364,7 +364,11 @@ const Index = () => {
 
         {/* Articles Section */}
         <section>
-          <SectionHeader title={sectionTitle} variant="default" />
+          <SectionHeader
+            title={isCategory ? `${sectionTitle} News from Dominica` : sectionTitle}
+            variant="default"
+            as={isCategory ? "h1" : "h2"}
+          />
 
           {loadingArticles ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -451,10 +455,12 @@ const SectionHeader = ({
   title,
   variant = "default",
   loading,
+  as: Heading = "h2",
 }: {
   title: string;
   variant?: "default" | "live" | "breaking";
   loading?: boolean;
+  as?: "h1" | "h2";
 }) => {
   const isAlert = variant === "live" || variant === "breaking";
 
@@ -487,7 +493,7 @@ const SectionHeader = ({
   return (
     <div className="flex items-center gap-4 mb-8">
       <div className="w-1 h-7 bg-primary rounded-full" />
-      <h2 className="text-2xl font-heading font-bold text-foreground tracking-tight">{title}</h2>
+      <Heading className="text-2xl font-heading font-bold text-foreground tracking-tight">{title}</Heading>
       <div className="flex-1 h-px bg-gradient-to-r from-border to-transparent" />
     </div>
   );
