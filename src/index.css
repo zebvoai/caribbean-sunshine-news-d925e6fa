@@ -3,6 +3,32 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Metric-matched local fallbacks so text doesn't reflow when web fonts arrive (CLS). */
+@font-face {
+  font-family: "Playfair Fallback";
+  src: local("Georgia"), local("Times New Roman");
+  size-adjust: 112%;
+  ascent-override: 96%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Sans Fallback";
+  src: local("Arial"), local("Helvetica"), local("Roboto");
+  size-adjust: 93%;
+  ascent-override: 106%;
+  descent-override: 29%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Serif Fallback";
+  src: local("Georgia"), local("Times New Roman");
+  size-adjust: 104%;
+  ascent-override: 98%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+
 @layer base {
   :root {
     --background: 40 20% 97%;

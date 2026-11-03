@@ -14,9 +14,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        heading: ["Playfair Display", "Georgia", "serif"],
-        body: ["Source Sans 3", "Helvetica Neue", "sans-serif"],
-        serif: ["IBM Plex Serif", "Georgia", "serif"],
+        heading: ["Playfair Display", "Playfair Fallback", "Georgia", "serif"],
+        body: ["Source Sans 3", "Source Sans Fallback", "Helvetica Neue", "sans-serif"],
+        serif: ["IBM Plex Serif", "Plex Serif Fallback", "Georgia", "serif"],
       },
       colors: {
         border: "hsl(var(--border))",
