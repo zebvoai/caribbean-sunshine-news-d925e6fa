@@ -171,6 +171,72 @@ ${readableBody}
 </html>`;
 }
 
+const HOME_TITLE = "Dominica News: Latest & Breaking News in Dominica";
+const HOME_DESC =
+  "Dominica News is the leading independent newsroom in Dominica, with breaking news, politics, business, sports, weather and Caribbean updates every day.";
+
+// Prepared homepage for crawlers that don't run JavaScript: real headlines and links.
+async function homeResponse(): Promise<Response> {
+  const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, s-maxage=300, max-age=60" };
+  let items = "";
+  let listLd: unknown[] = [];
+  try {
+    const db = await getDb();
+    const docs = await db.collection("articles")
+      .find(
+        { status: "published", $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }] },
+        { projection: { title: 1, slug: 1, excerpt: 1, publishedAt: 1 } },
+      )
+      .sort({ publishedAt: -1 })
+      .limit(40)
+      .toArray();
+    items = docs.map((d) => {
+      const url = `${SITE_URL}/news/${encodeURIComponent(String(d.slug))}`;
+      const date = d.publishedAt ? new Date(d.publishedAt).toISOString() : "";
+      return `<li><article><h3><a href="${esc(url)}">${esc(d.title)}</a></h3>${date ? `<time datetime="${date}">${date.slice(0, 10)}</time>` : ""}${d.excerpt ? `<p>${esc(d.excerpt)}</p>` : ""}</article></li>`;
+    }).join("\n");
+    listLd = docs.map((d, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE_URL}/news/${d.slug}`, name: d.title }));
+  } catch (e) {
+    console.error("og-proxy home error:", e);
+  }
+  const ld = { "@context": "https://schema.org", "@type": "ItemList", name: "Latest News", itemListElement: listLd };
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>${HOME_TITLE}</title>
+<meta name="description" content="${HOME_DESC}"/>
+<meta name="robots" content="index, follow, max-image-preview:large"/>
+<link rel="canonical" href="${SITE_URL}/"/>
+<link rel="alternate" type="application/rss+xml" title="Dominica News RSS Feed" href="${SITE_URL}/rss.xml"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="${SITE_NAME}"/>
+<meta property="og:title" content="${HOME_TITLE}"/>
+<meta property="og:description" content="${HOME_DESC}"/>
+<meta property="og:image" content="${DEFAULT_IMAGE}"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:url" content="${SITE_URL}/"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:site" content="@Dominicanewsdm"/>
+<meta name="twitter:title" content="${HOME_TITLE}"/>
+<meta name="twitter:description" content="${HOME_DESC}"/>
+<meta name="twitter:image" content="${DEFAULT_IMAGE}"/>
+<script type="application/ld+json">${JSON.stringify(ld)}</script>
+</head>
+<body>
+<header><h1>Dominica News - Latest &amp; Breaking News from Dominica</h1><p>${HOME_DESC}</p></header>
+<main><h2>Latest News</h2><ul>
+${items}
+</ul></main>
+<footer><nav><a href="${SITE_URL}/feed">News Feed</a> <a href="${SITE_URL}/authors">Our Reporters</a> <a href="${SITE_URL}/page/about">About</a> <a href="${SITE_URL}/page/editorial-policy">Editorial Policy</a></nav>
+<p>&copy; ${new Date().getFullYear()} ${SITE_NAME}</p></footer>
+</body>
+</html>`;
+  return new Response(html, { status: 200, headers });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -181,7 +247,9 @@ Deno.serve(async (req) => {
     });
   }
 
-  const slug = new URL(req.url).searchParams.get("slug");
+  const params = new URL(req.url).searchParams;
+  if (params.get("page") === "home") return homeResponse();
+  const slug = params.get("slug");
   if (!slug) return new Response("Missing slug", { status: 400 });
 
   const pageUrl = `${SITE_URL}/news/${slug}`;
