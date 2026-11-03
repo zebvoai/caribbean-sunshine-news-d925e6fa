@@ -50,7 +50,7 @@ export const PortsmouthNewsPage = () => (
 export const HurricaneSeasonPage = () => (
   <TopicLandingPage
     canonicalPath="/hurricane-season-dominica"
-    seoTitle="Dominica Hurricane Season — Alerts, Forecasts & Preparedness"
+    seoTitle="Dominica Hurricane Season: Alerts, Forecasts & Preparedness"
     seoDescription="Live Dominica hurricane season coverage — tropical storm alerts, forecasts, shelter locations and preparedness guidance from the Dominica Met Office and ODM."
     heading="Dominica Hurricane Season"
     kicker="June 1 – November 30"
@@ -72,7 +72,7 @@ export const HurricaneSeasonPage = () => (
 export const ElectionsPage = () => (
   <TopicLandingPage
     canonicalPath="/dominica-elections"
-    seoTitle="Dominica Elections — Results, Candidates & Analysis"
+    seoTitle="Dominica Elections: Results, Candidates & Analysis"
     seoDescription="Full Dominica general election coverage — candidates, constituencies, results, analysis and reaction from the DLP, UWP and independent observers."
     heading="Dominica Elections"
     kicker="General elections coverage"

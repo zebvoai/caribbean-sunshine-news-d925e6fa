@@ -213,7 +213,7 @@ const Index = () => {
   const rssHref = isCategory
     ? `https://www.dominicanews.dm/rss.xml?category=${encodeURIComponent(activeCat!)}`
     : "https://www.dominicanews.dm/rss.xml";
-  const rssTitle = isCategory ? `${sectionTitle} — Dominica News RSS` : "Dominica News RSS";
+  const rssTitle = isCategory ? `${sectionTitle}: Dominica News RSS` : "Dominica News RSS";
 
   return (
     <div className="min-h-screen bg-background">

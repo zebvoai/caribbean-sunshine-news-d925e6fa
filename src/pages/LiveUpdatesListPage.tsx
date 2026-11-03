@@ -93,7 +93,7 @@ const LiveUpdatesListPage = () => {
   const activeUpdates = liveUpdates.filter((u) => u.is_live);
   const endedUpdates = liveUpdates.filter((u) => !u.is_live);
 
-  const pageTitle = "Live Updates — Breaking Coverage | Dominica News";
+  const pageTitle = "Live Updates: Breaking Coverage | Dominica News";
   const pageDesc = "Live blog coverage of breaking events, elections, and ongoing stories from across Dominica and the Caribbean.";
   const canonical = "https://www.dominicanews.dm/live";
   const collectionLd = {
