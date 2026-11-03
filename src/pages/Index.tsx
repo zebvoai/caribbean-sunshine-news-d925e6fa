@@ -5,7 +5,7 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
-import NewsCard from "@/components/NewsCard";
+import NewsCard, { heroSrcSet, HERO_IMAGE_SIZES } from "@/components/NewsCard";
 import ArticleFAQ from "@/components/ArticleFAQ";
 import SiteFooter from "@/components/SiteFooter";
 import BreakingTicker from "@/components/BreakingTicker";
@@ -118,7 +118,7 @@ const Index = () => {
 
   const articles: MongoArticle[] = articlesPages?.pages.flat() ?? [];
 
-  const { data: breakingRaw = [] } = useQuery({
+  const { data: breakingRaw = [], isLoading: loadingBreaking } = useQuery({
     queryKey: ["articles", "breaking"],
     queryFn: () => mongoApi.getArticles({ status: "published", limit: 5, is_breaking: true }),
     staleTime: 5 * 60 * 1000,
@@ -171,7 +171,7 @@ const Index = () => {
   const pageDesc = catMeta?.desc
     ?? (isCategory
       ? `Latest ${sectionTitle.toLowerCase()} news, updates and analysis from Dominica and the Caribbean by Dominica News.`
-      : "Dominica News delivers the latest breaking news in Dominica — politics, business, sports, crime, weather and Caribbean updates from the Commonwealth of Dominica.");
+      : "Dominica News is the leading independent newsroom in Dominica, with breaking news, politics, business, sports, weather and Caribbean updates every day.");
   const canonical = isCategory
     ? `https://www.dominicanews.dm/category/${activeCat}`
     : "https://www.dominicanews.dm/";
@@ -213,7 +213,7 @@ const Index = () => {
   const rssHref = isCategory
     ? `https://www.dominicanews.dm/rss.xml?category=${encodeURIComponent(activeCat!)}`
     : "https://www.dominicanews.dm/rss.xml";
-  const rssTitle = isCategory ? `${sectionTitle} — Dominica News RSS` : "Dominica News RSS";
+  const rssTitle = isCategory ? `${sectionTitle}: Dominica News RSS` : "Dominica News RSS";
 
   return (
     <div className="min-h-screen bg-background">
@@ -229,7 +229,14 @@ const Index = () => {
         <meta name="twitter:description" content={pageDesc} />
         <link rel="alternate" type="application/rss+xml" title={rssTitle} href={rssHref} />
         {heroImageForPreload && (
-          <link rel="preload" as="image" href={heroImageForPreload} fetchPriority="high" />
+          <link
+            rel="preload"
+            as="image"
+            href={heroImageForPreload}
+            imageSrcSet={heroSrcSet(heroArticle!.image)}
+            imageSizes={HERO_IMAGE_SIZES}
+            fetchPriority="high"
+          />
         )}
         {breadcrumbLd && (
           <script type="application/ld+json">{JSON.stringify(breadcrumbLd)}</script>
@@ -248,6 +255,10 @@ const Index = () => {
       {/* Breaking Ticker */}
       {!activeCat && breakingArticles.length > 0 && (
         <BreakingTicker items={breakingArticles} />
+      )}
+      {/* Reserve the ticker's space while it loads so the page doesn't jump */}
+      {!activeCat && loadingBreaking && (
+        <div className="h-[42px] bg-destructive/5 border-b border-destructive/10" aria-hidden="true" />
       )}
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
@@ -364,7 +375,11 @@ const Index = () => {
 
         {/* Articles Section */}
         <section>
-          <SectionHeader title={sectionTitle} variant="default" />
+          <SectionHeader
+            title={isCategory ? `${sectionTitle} News from Dominica` : sectionTitle}
+            variant="default"
+            as={isCategory ? "h1" : "h2"}
+          />
 
           {loadingArticles ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -451,10 +466,12 @@ const SectionHeader = ({
   title,
   variant = "default",
   loading,
+  as: Heading = "h2",
 }: {
   title: string;
   variant?: "default" | "live" | "breaking";
   loading?: boolean;
+  as?: "h1" | "h2";
 }) => {
   const isAlert = variant === "live" || variant === "breaking";
 
@@ -487,7 +504,7 @@ const SectionHeader = ({
   return (
     <div className="flex items-center gap-4 mb-8">
       <div className="w-1 h-7 bg-primary rounded-full" />
-      <h2 className="text-2xl font-heading font-bold text-foreground tracking-tight">{title}</h2>
+      <Heading className="text-2xl font-heading font-bold text-foreground tracking-tight">{title}</Heading>
       <div className="flex-1 h-px bg-gradient-to-r from-border to-transparent" />
     </div>
   );

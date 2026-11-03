@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
 import DelayedLoader from "./components/DelayedLoader";
 import ScrollToTop from "./components/ScrollToTop";
 import Index from "./pages/Index";
@@ -26,6 +26,14 @@ const AuthorsPage = lazyRoute(is("/authors"), () => import("./pages/AuthorsPage"
 const FeedPage = lazyRoute(is("/feed"), () => import("./pages/FeedPage"));
 const TagPage = lazyRoute(starts("/tag/"), () => import("./pages/TagPage"));
 const NotFound = lazyRoute(() => false, () => import("./pages/NotFound"), 3);
+// React Router v6 can't match partial segments like "/wcmf-:year", so parse event slugs here.
+const EVENT_SLUG = /^(dominica-carnival|wcmf|miss-dominica)-(\d{4})$/;
+const EventRoute = () => {
+  const { eventSlug = "" } = useParams();
+  const m = EVENT_SLUG.exec(eventSlug);
+  if (!m) return <NotFound />;
+  return <EventLandingPage eventKey={m[1] as "dominica-carnival" | "wcmf" | "miss-dominica"} year={m[2]} />;
+};
 const statics = () => import("./pages/staticLandings");
 const staticTest = (p: string) => ["/roseau-news", "/portsmouth-news", "/hurricane-season-dominica", "/dominica-elections"].includes(p);
 const RoseauNewsPage = lazyNamed(staticTest, statics, "RoseauNewsPage");
@@ -78,9 +86,6 @@ const App = () => {
             <Route path="/live" element={<LiveUpdatesListPage />} />
             <Route path="/live/:slug" element={<LiveUpdatePage />} />
             <Route path="/page/:slug" element={<DynamicPage />} />
-            <Route path="/dominica-carnival-:year" element={<EventLandingPage eventKey="dominica-carnival" />} />
-            <Route path="/wcmf-:year" element={<EventLandingPage eventKey="wcmf" />} />
-            <Route path="/miss-dominica-:year" element={<EventLandingPage eventKey="miss-dominica" />} />
             <Route path="/obituaries" element={<ObituariesPage />} />
             <Route path="/people/:slug" element={<PersonPage />} />
             <Route path="/authors" element={<AuthorsPage />} />
@@ -110,6 +115,7 @@ const App = () => {
               <Route path="backup" element={<AdminBackupPage />} />
             </Route>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="/:eventSlug" element={<EventRoute />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>

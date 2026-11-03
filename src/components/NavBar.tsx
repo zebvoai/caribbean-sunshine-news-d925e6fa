@@ -1,4 +1,4 @@
-import { Link, useSearchParams, useLocation } from "react-router-dom";
+import { Link, useSearchParams, useLocation, useMatch } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Radio, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, useCallback } from "react";
@@ -8,7 +8,8 @@ const NavBar = () => {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const activeCat = searchParams.get("cat");
+  const categoryMatch = useMatch("/category/:slug");
+  const activeCat = categoryMatch?.params.slug || searchParams.get("cat");
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -112,7 +113,7 @@ const NavBar = () => {
             .map((cat) => (
               <Link
                 key={cat.id}
-                to={`/?cat=${cat.slug}`}
+                to={`/category/${cat.slug}`}
                 onMouseEnter={() => prefetch(cat.slug)}
                 className={`${linkBase} ${activeCat === cat.slug ? activeClass : inactiveClass}`}
               >

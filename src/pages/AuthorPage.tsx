@@ -83,7 +83,7 @@ const AuthorPage = () => {
     );
   }
 
-  const title = `${author.full_name} — Reporter at Dominica News`;
+  const title = `${author.full_name}, Reporter at Dominica News`;
   const description = author.bio
     ? author.bio.slice(0, 160)
     : `Read the latest news articles by ${author.full_name}, contributor at Dominica News covering Dominica and Caribbean affairs.`;

@@ -54,7 +54,8 @@ const TagPage = () => {
   });
 
   const canonical = `${SITE}/tag/${slug}`;
-  const title = `${tagName} — News & Coverage | Dominica News`;
+  const tagLabel = tagName.replace(/(^|[\s-])(\p{L})/gu, (_m, p, c) => p + c.toUpperCase());
+  const title = `${tagLabel}: News & Coverage | Dominica News`;
   const description = `Latest Dominica News articles tagged “${tagName}”. Follow ongoing coverage, breaking updates and analysis from Dominica News.`.slice(0, 160);
 
   const collectionLd = {

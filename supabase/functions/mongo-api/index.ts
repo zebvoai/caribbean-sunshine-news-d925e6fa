@@ -1244,7 +1244,7 @@ Deno.serve(async (req) => {
 
       const SITE_NAME = "Dominica News";
       const SITE_URL = "https://www.dominicanews.dm";
-      const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
+      const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`;
       const DEFAULT_DESC = "Your trusted source for breaking news, local updates, politics, business, culture, and community stories from Dominica and the Caribbean.";
 
       const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

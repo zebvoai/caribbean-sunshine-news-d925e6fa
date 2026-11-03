@@ -56,6 +56,9 @@ const SiteHeader = () => {
             <img
               src={logoImg}
               alt="Dominica News"
+              width={480}
+              height={55}
+              fetchPriority="high"
               className="h-11 md:h-16 w-auto object-contain transition-all duration-500 group-hover:scale-[1.02] group-hover:brightness-110"
             />
           </Link>

@@ -10,14 +10,15 @@ const ANON_KEY =
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const slug = req.query.slug as string | undefined;
-  if (!slug) {
+  const page = req.query.page as string | undefined;
+  if (!slug && page !== "home") {
     res.status(400).send("Missing slug");
     return;
   }
 
   try {
     const upstream = await fetch(
-      `${EDGE_FN_URL}?slug=${encodeURIComponent(slug)}`,
+      page === "home" ? `${EDGE_FN_URL}?page=home` : `${EDGE_FN_URL}?slug=${encodeURIComponent(slug!)}`,
       {
         headers: {
           Authorization: `Bearer ${ANON_KEY}`,
@@ -28,7 +29,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, s-maxage=300, max-age=60");
-    res.status(200).send(html);
+    res.status(upstream.status === 404 ? 404 : 200).send(html);
   } catch {
     res.status(500).send("OG proxy error");
   }

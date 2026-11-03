@@ -1,4 +1,4 @@
-import { useParams, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import TopicLandingPage from "./TopicLandingPage";
 
 type EventKey = "dominica-carnival" | "wcmf" | "miss-dominica";
@@ -72,8 +72,7 @@ const EVENTS: Record<EventKey, EventConfig> = {
   },
 };
 
-const EventLandingPage = ({ eventKey }: { eventKey: EventKey }) => {
-  const { year } = useParams<{ year: string }>();
+const EventLandingPage = ({ eventKey, year }: { eventKey: EventKey; year: string }) => {
   const cfg = EVENTS[eventKey];
 
   if (!year || !/^\d{4}$/.test(year)) {

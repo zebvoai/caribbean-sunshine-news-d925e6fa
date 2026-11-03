@@ -79,7 +79,7 @@ const PersonPage = () => {
   return (
     <TopicLandingPage
       canonicalPath={`/people/${person.slug}`}
-      seoTitle={`${person.fullName} — ${person.role}`}
+      seoTitle={`${person.fullName}: ${person.role}`}
       seoDescription={person.seoDesc}
       heading={person.fullName}
       kicker={person.role}

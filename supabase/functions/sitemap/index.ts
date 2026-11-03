@@ -16,6 +16,18 @@ async function fetchResource(resource: string, extra: Record<string, string> = {
   return res.json();
 }
 
+async function fetchAllArticles() {
+  const PAGE = 1000;
+  const all: any[] = [];
+  for (let skip = 0; skip < 50000; skip += PAGE) {
+    const batch = await fetchResource("articles", { status: "published", limit: String(PAGE), skip: String(skip) });
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    all.push(...batch);
+    if (batch.length < PAGE) break;
+  }
+  return all;
+}
+
 function escapeXml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
@@ -23,7 +35,7 @@ function escapeXml(s: string) {
 serve(async () => {
   try {
     const [articles, categories, pages, liveUpdates, authors, tags] = await Promise.all([
-      fetchResource("articles", { status: "published" }),
+      fetchAllArticles(),
       fetchResource("categories"),
       fetchResource("pages"),
       fetchResource("liveupdates"),
@@ -134,7 +146,7 @@ ${urls}</urlset>`;
     return new Response(xml, {
       headers: {
         "Content-Type": "application/xml",
-        "Cache-Control": "public, max-age=3600",
+        "Cache-Control": "public, max-age=900, s-maxage=900, stale-while-revalidate=3600",
         "Access-Control-Allow-Origin": "*",
       },
     });

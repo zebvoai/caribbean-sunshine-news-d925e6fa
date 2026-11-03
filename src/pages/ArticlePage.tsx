@@ -8,11 +8,10 @@ import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import { mongoApi } from "@/lib/mongoApi";
 import { getCachedArticle, fetchArticle } from "@/lib/articleCache";
-import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getProxiedAssetUrl, getOptimizedImageUrl, retryImageFallback } from "@/lib/networkProxy";
 import PageLoader from "@/components/PageLoader";
 import SocialEmbedRenderer from "@/components/SocialEmbedRenderer";
 import InlineArticleBody from "@/components/InlineArticleBody";
-import ArticleFAQ from "@/components/ArticleFAQ";
 import {
   Calendar,
   User,
@@ -115,13 +114,16 @@ const RelatedCard = ({ article }: { article: RelatedArticle }) => (
     <div className="aspect-[16/9] overflow-hidden bg-muted">
       {article.cover_image_url ? (
         <img
-          src={getProxiedAssetUrl(article.cover_image_url)}
+          src={getOptimizedImageUrl(article.cover_image_url, { width: 640, format: "webp", quality: 72 })}
           alt={article.title}
+          width={640}
+          height={360}
           className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={(e) => {
             const img = e.currentTarget;
+            if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.src = getProxiedAssetUrl(article.cover_image_url); return; }
             if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
             img.dataset.fallbackApplied = "true";
             img.src = "/placeholder.svg";
@@ -526,13 +528,21 @@ const ArticlePage = () => {
 
         {/* ── Cover Image ─────────────────────────────────────────────────── */}
         {article.cover_image_url && (
-          <figure className="mb-12 -mx-4 md:mx-0 md:rounded-2xl overflow-hidden shadow-card-hover animate-fade-in-up" style={{ animationDelay: "0.25s" }}>
+          <figure className="mb-12 -mx-4 md:mx-0 md:rounded-2xl overflow-hidden shadow-card-hover">
             <img
               src={getProxiedAssetUrl(article.cover_image_url)}
+              srcSet={[480, 800, 1200].map((w) => `${getOptimizedImageUrl(article.cover_image_url, { width: w, format: "webp", quality: 75 })} ${w}w`).join(", ")}
+              sizes="(max-width: 768px) 100vw, 768px"
+              width={1200}
+              height={675}
+              fetchPriority="high"
+              decoding="async"
               alt={article.cover_image_alt || article.title}
               referrerPolicy="no-referrer"
               onError={(e) => {
                 const img = e.currentTarget;
+                // Resized versions failed: drop them and fall back to the original file
+                if (img.hasAttribute("srcset")) { img.removeAttribute("srcset"); img.removeAttribute("sizes"); return; }
                 if (retryImageFallback(img)) return;
                 if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
                 img.dataset.fallbackApplied = "true";
@@ -631,6 +641,9 @@ const ArticlePage = () => {
                   <img
                     src={getProxiedAssetUrl(article.authors.avatar_url)}
                     alt={article.authors.full_name}
+                    width={80}
+                    height={80}
+                    loading="lazy"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       const img = e.currentTarget;
@@ -699,9 +712,16 @@ const ArticlePage = () => {
                       {a.cover_image_url && (
                         <div className="aspect-video overflow-hidden bg-muted">
                           <img
-                            src={a.cover_image_url}
+                            src={getOptimizedImageUrl(a.cover_image_url, { width: 480, format: "webp", quality: 72 })}
                             alt={a.title}
+                            width={480}
+                            height={270}
                             loading="lazy"
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.src = getProxiedAssetUrl(a.cover_image_url); return; }
+                              img.style.display = "none";
+                            }}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
                         </div>
@@ -741,8 +761,6 @@ const ArticlePage = () => {
           </div>
         </section>
 
-        {/* ── Category FAQ (evergreen) ───────────────────────────────────── */}
-        <ArticleFAQ categorySlug={categorySlug} />
 
 
 
