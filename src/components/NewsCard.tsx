@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { NewsArticle } from "@/data/newsData";
-import { buildImageCandidates } from "@/lib/networkProxy";
+import { buildImageCandidates, getOptimizedImageUrl } from "@/lib/networkProxy";
+
+export const HERO_IMAGE_WIDTHS = [480, 800, 1200];
+export const HERO_IMAGE_SIZES = "(max-width: 768px) 100vw, 60vw";
+export const heroSrcSet = (raw: string) =>
+  HERO_IMAGE_WIDTHS.map((w) => `${getOptimizedImageUrl(raw, { width: w, format: "webp", quality: 72 })} ${w}w`).join(", ");
 
 export interface NewsCardProps {
   article: NewsArticle;
@@ -51,6 +56,8 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
             {!exhausted && src ? (
               <img
                 src={src}
+                srcSet={attempt === 0 && raw ? heroSrcSet(raw) : undefined}
+                sizes={attempt === 0 && raw ? HERO_IMAGE_SIZES : undefined}
                 alt={altText}
                 width={1200}
                 height={800}

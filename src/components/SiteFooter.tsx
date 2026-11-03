@@ -46,7 +46,7 @@ const SiteFooter = () => {
 
           {/* Brand */}
           <div className="lg:col-span-1">
-            <img src={logoImg} alt="Dominica News" className="h-10 w-auto mb-5" />
+            <img src={logoImg} alt="Dominica News" width={480} height={55} loading="lazy" className="h-10 w-auto mb-5" />
             <p className="text-sm leading-[1.8] opacity-60 font-body">
               Dominica News is your trusted source for breaking news, politics,
               weather updates, and Caribbean coverage.

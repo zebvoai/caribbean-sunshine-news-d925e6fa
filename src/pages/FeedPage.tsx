@@ -132,6 +132,8 @@ const FeedPage = () => {
                       <img
                         src={getProxiedAssetUrl(a.cover_image_url)}
                         alt={a.cover_image_alt || a.title}
+                        width={144}
+                        height={96}
                         loading="lazy"
                         referrerPolicy="no-referrer"
                         onError={(e) => {

@@ -5,7 +5,7 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
-import NewsCard from "@/components/NewsCard";
+import NewsCard, { heroSrcSet, HERO_IMAGE_SIZES } from "@/components/NewsCard";
 import ArticleFAQ from "@/components/ArticleFAQ";
 import SiteFooter from "@/components/SiteFooter";
 import BreakingTicker from "@/components/BreakingTicker";
@@ -229,7 +229,14 @@ const Index = () => {
         <meta name="twitter:description" content={pageDesc} />
         <link rel="alternate" type="application/rss+xml" title={rssTitle} href={rssHref} />
         {heroImageForPreload && (
-          <link rel="preload" as="image" href={heroImageForPreload} fetchPriority="high" />
+          <link
+            rel="preload"
+            as="image"
+            href={heroImageForPreload}
+            imageSrcSet={heroSrcSet(heroArticle!.image)}
+            imageSizes={HERO_IMAGE_SIZES}
+            fetchPriority="high"
+          />
         )}
         {breadcrumbLd && (
           <script type="application/ld+json">{JSON.stringify(breadcrumbLd)}</script>
