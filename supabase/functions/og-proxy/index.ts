@@ -97,11 +97,11 @@ function buildHtml(m: {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     mainEntityOfPage: { "@type": "WebPage", "@id": m.url },
-    headline: m.title.replace(` | ${SITE_NAME}`, ""),
+    headline: m.headline || m.title.replace(` | ${SITE_NAME}`, ""),
     description: m.desc,
     image: m.image ? [m.image] : [],
     datePublished: m.date,
-    dateModified: m.date,
+    dateModified: m.modified || m.date,
     wordCount,
     articleSection: m.categoryName || "News",
     author: m.author
@@ -259,12 +259,6 @@ Deno.serve(async (req) => {
     "Cache-Control": "public, s-maxage=300, max-age=60",
   };
 
-  const fallback = () =>
-    new Response(
-      buildHtml({ title: SITE_NAME, desc: DEFAULT_DESC, image: DEFAULT_IMAGE, url: pageUrl }),
-      { status: 200, headers }
-    );
-
   try {
     const db = await getDb();
     const doc = await db.collection("articles").findOne(
@@ -273,7 +267,7 @@ Deno.serve(async (req) => {
         projection: {
           title: 1, excerpt: 1, body: 1, content: 1,
           featuredImage: 1, cover_image_url: 1,
-          seo: 1, publishedAt: 1, author: 1,
+          seo: 1, publishedAt: 1, updatedAt: 1, updated_at: 1, author: 1,
           category: 1, categories: 1,
           is_breaking: 1, isBreaking: 1,
         },
@@ -284,13 +278,15 @@ Deno.serve(async (req) => {
     if (!doc) {
       // Unknown article: tell crawlers it's gone (real 404, not a soft 404)
       return new Response(
-        buildHtml({ title: `Page Not Found | ${SITE_NAME}`, desc: DEFAULT_DESC, image: DEFAULT_IMAGE, url: pageUrl }).replace("<head>", '<head>\n<meta name="robots" content="noindex"/>'),
-        { status: 404, headers: { ...headers, "Cache-Control": "public, s-maxage=60, max-age=60" } }
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page Not Found | ${SITE_NAME}</title><meta name="robots" content="noindex, follow"></head><body><h1>Page not found</h1><p><a href="${SITE_URL}/">Back to Dominica News</a></p></body></html>`,
+        { status: 404, headers: { ...headers, "Cache-Control": "no-store" } }
       );
     }
 
-    const title = esc(doc.seo?.metaTitle || doc.title || SITE_NAME);
-    const desc = esc(doc.seo?.metaDescription || doc.excerpt || DEFAULT_DESC);
+    // Raw values: escaped at HTML interpolation, JSON-serialized for schema.
+    const fullTitle = String(doc.seo?.metaTitle || doc.title || SITE_NAME);
+    const title = seoTitle(fullTitle);
+    const desc = String(doc.seo?.metaDescription || doc.excerpt || DEFAULT_DESC);
     const ogImage = getReliableOgImage(doc.featuredImage || doc.cover_image_url);
     const articleBody = doc.body || doc.content || "";
     const categoryName = doc.categories?.name || doc.category || "";
@@ -308,11 +304,13 @@ Deno.serve(async (req) => {
     return new Response(
       buildHtml({
         title: `${title} | ${SITE_NAME}`,
+        headline: String(doc.title || fullTitle),
         desc,
         image: ogImage,
         url: pageUrl,
         date: doc.publishedAt ? new Date(doc.publishedAt).toISOString() : undefined,
-        author: authorName || SITE_NAME,
+        modified: (doc.updatedAt || doc.updated_at) ? new Date(doc.updatedAt || doc.updated_at).toISOString() : undefined,
+        author: authorName || undefined,
         body: articleBody,
         categoryName,
         isBreaking: doc.is_breaking || doc.isBreaking || false,
@@ -321,6 +319,9 @@ Deno.serve(async (req) => {
     );
   } catch (err) {
     console.error("og-proxy error:", err);
-    return fallback();
+    return new Response("Temporarily unavailable", {
+      status: 503,
+      headers: { "Retry-After": "300", "Cache-Control": "no-store" },
+    });
   }
 });
