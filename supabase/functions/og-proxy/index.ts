@@ -19,6 +19,15 @@ const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`;
 const DEFAULT_DESC =
   "Stay updated with the latest Dominica news, breaking stories, politics, business, and Caribbean updates. Trusted source for accurate and timely news.";
 
+/** Keep "<title> | Dominica News" within ~60 chars (44 + 16-char suffix). */
+function seoTitle(t: string): string {
+  const s = t.trim();
+  if (s.length <= 44) return s;
+  const cut = s.slice(0, 44);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > 28 ? cut.slice(0, sp) : cut).replace(/[\s,:;\-–]+$/, "") + "…";
+}
+
 function esc(s: unknown): string {
   const str = String(s ?? "");
   return str
@@ -88,6 +97,8 @@ function buildHtml(m: {
   body?: string;
   categoryName?: string;
   isBreaking?: boolean;
+  headline?: string;
+  modified?: string;
 }): string {
   const wordCount = m.body ? stripHtml(m.body).split(/\s+/).filter(Boolean).length : 0;
   const readableBody = m.body ? htmlToReadable(m.body) : "";
@@ -131,13 +142,13 @@ function buildHtml(m: {
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>${m.title}</title>
-<meta name="description" content="${m.desc}"/>
+<title>${esc(m.title)}</title>
+<meta name="description" content="${esc(m.desc)}"/>
 <link rel="canonical" href="${esc(m.url)}"/>
 <meta property="og:type" content="article"/>
 <meta property="og:site_name" content="${SITE_NAME}"/>
-<meta property="og:title" content="${m.title}"/>
-<meta property="og:description" content="${m.desc}"/>
+<meta property="og:title" content="${esc(m.title)}"/>
+<meta property="og:description" content="${esc(m.desc)}"/>
 <meta property="og:image" content="${esc(m.image)}"/>
 <meta property="og:image:secure_url" content="${esc(m.image)}"/>
 <meta property="og:image:width" content="1200"/>
@@ -147,21 +158,21 @@ ${m.date ? `<meta property="article:published_time" content="${esc(m.date)}"/>` 
 ${m.author ? `<meta property="article:author" content="${esc(m.author)}"/>` : ""}
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:site" content="@Dominicanewsdm"/>
-<meta name="twitter:title" content="${m.title}"/>
-<meta name="twitter:description" content="${m.desc}"/>
+<meta name="twitter:title" content="${esc(m.title)}"/>
+<meta name="twitter:description" content="${esc(m.desc)}"/>
 <meta name="twitter:image" content="${esc(m.image)}"/>
-<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>
 </head>
 <body>
 <header>
-<h1>${m.title}</h1>
+<h1>${esc(m.headline || m.title.replace(` | ${SITE_NAME}`, ""))}</h1>
 ${m.author ? `<p>By ${esc(m.author)}</p>` : ""}
 ${m.date ? `<time datetime="${esc(m.date)}">${new Date(m.date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</time>` : ""}
 ${m.categoryName ? `<p>Category: ${esc(m.categoryName)}</p>` : ""}
 </header>
-${m.image !== DEFAULT_IMAGE ? `<img src="${esc(m.image)}" alt="${m.title}" width="1200" height="630"/>` : ""}
+${m.image !== DEFAULT_IMAGE ? `<img src="${esc(m.image)}" alt="${esc(m.title)}" width="1200" height="630"/>` : ""}
 <article>
-${m.desc ? `<p><strong>${m.desc}</strong></p>` : ""}
+${m.desc ? `<p><strong>${esc(m.desc)}</strong></p>` : ""}
 ${readableBody}
 </article>
 <footer>
