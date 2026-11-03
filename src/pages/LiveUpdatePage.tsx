@@ -155,7 +155,7 @@ const LiveUpdatePage = () => {
   const pageTitle = `${update.title} | Dominica News`;
   const pageDesc = (update.excerpt || `Live coverage: ${update.title}`).slice(0, 160);
   const canonical = `https://www.dominicanews.dm/live/${slug}`;
-  const ogImage = update.cover_image_url || "https://www.dominicanews.dm/og-image.png";
+  const ogImage = update.cover_image_url || "https://www.dominicanews.dm/og-image.jpg";
   const liveLd = {
     "@context": "https://schema.org",
     "@type": "LiveBlogPosting",

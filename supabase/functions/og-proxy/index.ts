@@ -15,7 +15,7 @@ async function getDb() {
 
 const SITE_NAME = "Dominica News";
 const SITE_URL = "https://www.dominicanews.dm";
-const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
+const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`;
 const DEFAULT_DESC =
   "Stay updated with the latest Dominica news, breaking stories, politics, business, and Caribbean updates. Trusted source for accurate and timely news.";
 
