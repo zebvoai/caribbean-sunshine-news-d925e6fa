@@ -19,7 +19,6 @@ export default defineConfig(({ mode }) => ({
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
           if (/@tiptap|prosemirror/.test(id)) return "editor";
-          if (/recharts|d3-/.test(id)) return "charts";
           if (/@supabase/.test(id)) return "supabase";
           if (/react-dom|react-router|scheduler|\/react\//.test(id)) return "react-vendor";
         },
