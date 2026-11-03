@@ -123,6 +123,7 @@ const RelatedCard = ({ article }: { article: RelatedArticle }) => (
           referrerPolicy="no-referrer"
           onError={(e) => {
             const img = e.currentTarget;
+            if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.src = getProxiedAssetUrl(article.cover_image_url); return; }
             if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
             img.dataset.fallbackApplied = "true";
             img.src = "/placeholder.svg";
@@ -716,6 +717,11 @@ const ArticlePage = () => {
                             width={480}
                             height={270}
                             loading="lazy"
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.src = getProxiedAssetUrl(a.cover_image_url); return; }
+                              img.style.display = "none";
+                            }}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
                         </div>
