@@ -2,19 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- Google tag (gtag.js) - deferred to reduce TBT -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-FJE70XDN9M"></script>
+    <!-- Analytics + AdSense load after page load / first interaction to protect mobile speed -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
-      // Defer GA init to after first paint so it doesn't block LCP
-      window.addEventListener('load', function () {
-        gtag('js', new Date());
-        gtag('config', 'G-FJE70XDN9M', { send_page_view: true });
-      });
+      gtag('js', new Date());
+      gtag('config', 'G-FJE70XDN9M', { send_page_view: true });
+      (function () {
+        var done = false;
+        function add(src, cross) {
+          var el = document.createElement('script');
+          el.async = true; el.src = src; if (cross) el.crossOrigin = 'anonymous';
+          document.head.appendChild(el);
+        }
+        function start() {
+          if (done) return; done = true;
+          add('https://www.googletagmanager.com/gtag/js?id=G-FJE70XDN9M');
+          add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5869551342924342', true);
+        }
+        ['pointerdown','keydown','scroll','touchstart'].forEach(function (e) {
+          window.addEventListener(e, start, { once: true, passive: true });
+        });
+        window.addEventListener('load', function () { setTimeout(start, 3000); });
+      })();
     </script>
-    <!-- Google AdSense -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5869551342924342" crossorigin="anonymous"></script>
     <meta name="google-adsense-account" content="ca-pub-5869551342924342" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#16a34a" />
@@ -25,11 +36,9 @@
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <link rel="preconnect" href="https://xqzffikjyrdmbuptreyj.supabase.co" crossorigin />
     <link rel="dns-prefetch" href="https://xqzffikjyrdmbuptreyj.supabase.co" />
-    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin />
-    <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
-    <link rel="preconnect" href="https://www.google-analytics.com" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" />
     <!-- Regional targeting for Caribbean readership -->
     <link rel="alternate" hreflang="en-DM" href="https://www.dominicanews.dm/" />
     <link rel="alternate" hreflang="en" href="https://www.dominicanews.dm/" />
