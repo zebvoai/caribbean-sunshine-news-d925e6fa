@@ -171,7 +171,7 @@ const Index = () => {
   const pageDesc = catMeta?.desc
     ?? (isCategory
       ? `Latest ${sectionTitle.toLowerCase()} news, updates and analysis from Dominica and the Caribbean by Dominica News.`
-      : "Dominica News delivers the latest breaking news in Dominica — politics, business, sports, crime, weather and Caribbean updates from the Commonwealth of Dominica.");
+      : "Dominica News is the leading independent newsroom in Dominica, with breaking news, politics, business, sports, weather and Caribbean updates every day.");
   const canonical = isCategory
     ? `https://www.dominicanews.dm/category/${activeCat}`
     : "https://www.dominicanews.dm/";
