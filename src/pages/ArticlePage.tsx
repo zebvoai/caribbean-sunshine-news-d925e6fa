@@ -1,4 +1,6 @@
 import { copyText, openShare, facebookShareUrl, twitterShareUrl } from "@/lib/share";
+import { buildSeoTitle } from "@/lib/seoTitle";
+import NotFound from "@/pages/NotFound";
 import { useEffect, useState, useRef, useCallback } from "react";
 
 import { useParams, Link, useNavigate } from "react-router-dom";
@@ -378,7 +380,7 @@ const ArticlePage = () => {
     );
   }
 
-  if (!article) return null;
+  if (!article) return <NotFound />;
 
   const readTime = calcReadTime(article.body);
   const pubDate = article.published_at ? formatDate(article.published_at) : "";
@@ -401,7 +403,7 @@ const ArticlePage = () => {
     <div className="min-h-screen bg-background">
       {seo && (
         <Helmet>
-          <title>{`${seo.title} | Dominica News`}</title>
+          <title>{buildSeoTitle(seo.title)}</title>
           <meta name="description" content={seo.description} />
           <link rel="canonical" href={seo.url} />
           <meta property="og:title" content={seo.title} />

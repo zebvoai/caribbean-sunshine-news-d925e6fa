@@ -50,7 +50,7 @@ export const PortsmouthNewsPage = () => (
 export const HurricaneSeasonPage = () => (
   <TopicLandingPage
     canonicalPath="/hurricane-season-dominica"
-    seoTitle="Dominica Hurricane Season: Alerts, Forecasts & Preparedness"
+    seoTitle="Dominica Hurricane Alerts | Dominica News"
     seoDescription="Live Dominica hurricane season coverage — tropical storm alerts, forecasts, shelter locations and preparedness guidance from the Dominica Met Office and ODM."
     heading="Dominica Hurricane Season"
     kicker="June 1 – November 30"

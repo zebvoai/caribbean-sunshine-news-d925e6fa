@@ -6,6 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import PageLoader from "@/components/PageLoader";
+import NotFound from "@/pages/NotFound";
 
 const DynamicPage = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -15,6 +16,8 @@ const DynamicPage = () => {
     queryFn: () => mongoApi.getPageBySlug(slug!),
     enabled: !!slug,
   });
+
+  if (!isLoading && (error || !page)) return <NotFound />;
 
   const canonical = `https://www.dominicanews.dm/page/${slug}`;
   const pageTitle = page ? `${page.title} | Dominica News` : "Dominica News";

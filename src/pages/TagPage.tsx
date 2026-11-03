@@ -10,6 +10,7 @@ import NewsCard from "@/components/NewsCard";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
 import { getProxiedAssetUrl } from "@/lib/networkProxy";
 import type { NewsArticle } from "@/data/newsData";
+import NotFound from "@/pages/NotFound";
 
 const SITE = "https://www.dominicanews.dm";
 
@@ -76,6 +77,9 @@ const TagPage = () => {
       { "@type": "ListItem", position: 3, name: tagName, item: canonical },
     ],
   };
+
+  // Unregistered tag: show a real not-found page instead of an indexable empty archive.
+  if (!loadingTags && tags && !tag) return <NotFound />;
 
   if (loadingTags) {
     return (
