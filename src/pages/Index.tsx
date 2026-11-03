@@ -118,7 +118,7 @@ const Index = () => {
 
   const articles: MongoArticle[] = articlesPages?.pages.flat() ?? [];
 
-  const { data: breakingRaw = [] } = useQuery({
+  const { data: breakingRaw = [], isLoading: loadingBreaking } = useQuery({
     queryKey: ["articles", "breaking"],
     queryFn: () => mongoApi.getArticles({ status: "published", limit: 5, is_breaking: true }),
     staleTime: 5 * 60 * 1000,
@@ -255,6 +255,10 @@ const Index = () => {
       {/* Breaking Ticker */}
       {!activeCat && breakingArticles.length > 0 && (
         <BreakingTicker items={breakingArticles} />
+      )}
+      {/* Reserve the ticker's space while it loads so the page doesn't jump */}
+      {!activeCat && loadingBreaking && (
+        <div className="h-[42px] bg-destructive/5 border-b border-destructive/10" aria-hidden="true" />
       )}
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
