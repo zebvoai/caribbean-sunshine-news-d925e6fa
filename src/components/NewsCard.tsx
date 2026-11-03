@@ -54,7 +54,7 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
                 alt={altText}
                 width={1200}
                 height={800}
-                loading={priority ? "eager" : "eager"}
+                loading={priority ? "eager" : "lazy"}
                 fetchPriority={priority ? "high" : "auto"}
                 decoding={priority ? "sync" : "async"}
                 referrerPolicy="no-referrer"
