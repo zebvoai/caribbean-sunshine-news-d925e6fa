@@ -50,6 +50,8 @@ const TrendingSidebar = ({ articles }: { articles: TrendingItem[] }) => {
                   <img
                     src={imgSrc}
                     alt=""
+                    width={64}
+                    height={64}
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"

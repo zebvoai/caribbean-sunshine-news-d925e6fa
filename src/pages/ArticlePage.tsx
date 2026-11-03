@@ -12,7 +12,6 @@ import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
 import PageLoader from "@/components/PageLoader";
 import SocialEmbedRenderer from "@/components/SocialEmbedRenderer";
 import InlineArticleBody from "@/components/InlineArticleBody";
-import ArticleFAQ from "@/components/ArticleFAQ";
 import {
   Calendar,
   User,
@@ -741,8 +740,6 @@ const ArticlePage = () => {
           </div>
         </section>
 
-        {/* ── Category FAQ (evergreen) ───────────────────────────────────── */}
-        <ArticleFAQ categorySlug={categorySlug} />
 
 
 
