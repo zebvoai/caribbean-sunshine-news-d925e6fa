@@ -521,7 +521,7 @@ Deno.serve(async (req) => {
       // GET single by slug
       const slug = url.searchParams.get("slug");
       if (slug) {
-        const doc = await db.collection("articles").findOne({ slug, status: "published" });
+        const doc = await db.collection("articles").findOne({ slug, status: "published", $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }] });
         if (!doc) return jsonError("Not found", 404);
 
         let _author = null;
