@@ -8,3 +8,5 @@
 - `api/og-meta.ts` passes the og-proxy status through unchanged, and og-proxy/sitemap return 503 on backend errors so crawlers never index placeholder or empty pages.
 - Render inline article video HTML through ArticleVideoPlayer in InlineArticleBody, preserving sources, posters and captions without rewriting stored articles.
 - Ad-free paths are decided by `isAdFreePath` (src/lib/adsControl.ts) and mirrored in the inline loader in `index.html`; change both together so ads never load on a page the app treats as ad-free.
+- Sample or demo content is gated with `isPreviewHost` (src/lib/previewHost.ts), which is true only for editor previews and localhost; the older "lovable.app" host checks also match the published site, so never use them to hide content.
+- Live timeline entries render through `LiveEntryCard`, with headline and body taken from `splitLiveEntry` (src/lib/liveEntry.ts) so entries without a stored headline still get one from a leading heading.

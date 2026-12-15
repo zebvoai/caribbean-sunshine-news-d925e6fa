@@ -206,6 +206,12 @@ export interface MongoLiveUpdate {
   view_count: number;
   entries_count: number;
   entries?: LiveBlogEntry[];
+  /** Optional short bullet points shown under the headline. */
+  key_points?: string[];
+  /** Optional byline names. */
+  authors?: string[];
+  /** Optional caption shown under the cover image. */
+  cover_caption?: string | null;
   author_id?: string | null;
   primary_category_id?: string | null;
   created_at: string | null;
@@ -220,6 +226,12 @@ export interface LiveBlogEntry {
   author_name: string | null;
   created_at: string;
   is_pinned: boolean;
+  /** Optional headline shown above the entry text. */
+  title?: string | null;
+  /** Optional status badge on the entry. */
+  label?: "breaking" | "developing" | null;
+  /** Optional caption shown under the entry image. */
+  image_caption?: string | null;
 }
 
 export interface CreateLiveUpdatePayload {

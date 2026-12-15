@@ -8,13 +8,17 @@ import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import PageLoader from "@/components/PageLoader";
-import { Calendar, ChevronRight, Facebook, Twitter, Link2, Pin, RefreshCw } from "lucide-react";
+import { ChevronRight, Facebook, Twitter, Link2, RefreshCw } from "lucide-react";
+import LiveEntryCard from "@/components/LiveEntryCard";
+import { splitLiveEntry } from "@/lib/liveEntry";
+import { buildSampleLiveUpdate, SAMPLE_LIVE_SLUG } from "@/lib/liveMock";
+import { isPreviewHost } from "@/lib/previewHost";
 import { useToast } from "@/hooks/use-toast";
 
 const POLL_INTERVAL = 30_000; // 30 seconds
 
 const formatTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: "America/Dominica" });
+  `${new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Dominica" })} AST`;
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Dominica" });
@@ -23,7 +27,7 @@ const formatRelative = (iso: string) => {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
   return formatDate(iso);
@@ -46,7 +50,8 @@ const LiveUpdatePage = () => {
     const load = async () => {
       setLoading(true);
       try {
-        const data = await mongoApi.getLiveUpdateBySlug(slug);
+        const isSample = slug === SAMPLE_LIVE_SLUG && isPreviewHost(window.location.hostname);
+        const data = isSample ? buildSampleLiveUpdate() : await mongoApi.getLiveUpdateBySlug(slug);
         setUpdate(data);
         const sorted = (data.entries || []).sort(
           (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -66,7 +71,7 @@ const LiveUpdatePage = () => {
 
   // Auto-polling for new entries
   useEffect(() => {
-    if (!update?.is_live || !update?.id) return;
+    if (!update?.is_live || !update?.id || update.id === "sample-live") return;
 
     const poll = async () => {
       try {
@@ -110,6 +115,30 @@ const LiveUpdatePage = () => {
   const shareUrl = `https://www.dominicanews.dm/live/${slug}`;
   const shareFacebook = () => openShare(facebookShareUrl(shareUrl));
   const shareTwitter = () => openShare(twitterShareUrl(shareUrl, update?.title || ""));
+  const shareEntry = async (entry: LiveBlogEntry) => {
+    const url = `${shareUrl}#update-${entry.id}`;
+    const title = splitLiveEntry(entry).title || update?.title || "Dominica News live update";
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (err) {
+        if ((err as DOMException)?.name === "AbortError") return;
+      }
+    }
+    if (await copyText(url)) toast({ title: "Link copied", description: "Link to this update copied to clipboard" });
+    else toast({ title: "Copy failed", variant: "destructive" });
+  };
+
+  // Open straight at a shared update (…#update-<id>)
+  useEffect(() => {
+    if (loading || !window.location.hash.startsWith("#update-")) return;
+    const el = document.getElementById(window.location.hash.slice(1));
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
+  }, [loading]);
+
+  const [showAllPoints, setShowAllPoints] = useState(false);
+
   const copyLink = async () => {
     if (await copyText(shareUrl)) toast({ title: "Link copied", description: "Article link copied to clipboard" });
     else toast({ title: "Copy failed", variant: "destructive" });
@@ -121,7 +150,7 @@ const LiveUpdatePage = () => {
         <PageLoader />
         <SiteHeader />
         <NavBar />
-        <main className="max-w-4xl mx-auto px-6 py-10">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
           <div className="animate-pulse space-y-4">
             <div className="h-8 bg-muted rounded w-3/4" />
             <div className="h-4 bg-muted rounded w-1/2" />
@@ -140,17 +169,13 @@ const LiveUpdatePage = () => {
 
   if (!update) return null;
 
+  const isSample = update.id === "sample-live";
   const coverSrc = update.cover_image_url ? getProxiedAssetUrl(update.cover_image_url) : null;
   const pinnedEntries = entries.filter((e) => e.is_pinned);
-  const timelineEntries = entries;
-
-  // Group entries by date
-  const groupedByDate: Record<string, LiveBlogEntry[]> = {};
-  timelineEntries.forEach((e) => {
-    const dateKey = formatDate(e.created_at);
-    if (!groupedByDate[dateKey]) groupedByDate[dateKey] = [];
-    groupedByDate[dateKey].push(e);
-  });
+  const authors = update.authors?.length ? update.authors : ["Dominica News"];
+  const keyPoints = update.key_points?.filter(Boolean) || [];
+  const visiblePoints = showAllPoints ? keyPoints : keyPoints.slice(0, 2);
+  const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
   const pageTitle = `${update.title} | Dominica News`;
   const pageDesc = (update.excerpt || `Live coverage: ${update.title}`).slice(0, 160);
@@ -173,12 +198,16 @@ const LiveUpdatePage = () => {
       url: "https://www.dominicanews.dm",
       logo: { "@type": "ImageObject", url: "https://www.dominicanews.dm/favicon.svg" },
     },
-    liveBlogUpdate: entries.slice(0, 20).map((e) => ({
-      "@type": "BlogPosting",
-      headline: (e.content || "").replace(/<[^>]+>/g, " ").slice(0, 100),
-      datePublished: e.created_at,
-      articleBody: (e.content || "").replace(/<[^>]+>/g, " ").trim(),
-    })),
+    liveBlogUpdate: entries.slice(0, 20).map((e) => {
+      const { title, body } = splitLiveEntry(e);
+      const text = body.replace(/<[^>]+>/g, " ").trim();
+      return {
+        "@type": "BlogPosting",
+        headline: (title || text).slice(0, 100),
+        datePublished: e.created_at,
+        articleBody: text,
+      };
+    }),
   };
 
   return (
@@ -187,6 +216,7 @@ const LiveUpdatePage = () => {
         <title>{pageTitle}</title>
         <meta name="description" content={pageDesc} />
         <link rel="canonical" href={canonical} />
+        {isSample && <meta name="robots" content="noindex, nofollow" />}
         <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={pageDesc} />
         <meta property="og:url" content={canonical} />
@@ -196,229 +226,216 @@ const LiveUpdatePage = () => {
         <meta name="twitter:title" content={pageTitle} />
         <meta name="twitter:description" content={pageDesc} />
         <meta name="twitter:image" content={ogImage} />
-        <script type="application/ld+json">{JSON.stringify(liveLd)}</script>
+        {!isSample && <script type="application/ld+json">{JSON.stringify(liveLd)}</script>}
       </Helmet>
       <SiteHeader />
       <NavBar />
-      <main className="max-w-4xl mx-auto px-6 py-10">
-        {/* Breadcrumb */}
-        <nav className="flex items-center gap-1.5 text-sm text-muted-foreground mb-6 font-body">
-          <Link to="/" className="hover:text-foreground transition-colors">Home</Link>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="text-foreground font-medium truncate max-w-[260px]">{update.title}</span>
-        </nav>
-
-        {/* LIVE / ENDED badge + viewer info */}
-        <div className="flex items-center gap-3 mb-4">
-          {update.is_live ? (
-            <span className="inline-flex items-center gap-1.5 bg-destructive text-destructive-foreground text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wide">
-              <span className="w-2 h-2 rounded-full bg-destructive-foreground animate-pulse" />
-              LIVE
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 bg-muted text-muted-foreground text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wide">
-              ENDED
-            </span>
-          )}
-          {update.updated_at && (
-            <span className="text-xs text-muted-foreground">
-              Updated {formatRelative(update.updated_at)}
-            </span>
-          )}
-          {update.is_live && (
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <RefreshCw className="h-3 w-3" />
-              Auto-refreshing
-            </span>
-          )}
-        </div>
-
-        {/* Title */}
-        <h1 className="text-3xl sm:text-4xl font-heading font-bold text-foreground leading-tight mb-4">
-          {update.title}
-        </h1>
-
-        {/* Excerpt */}
-        {update.excerpt && (
-          <p className="text-lg text-muted-foreground font-body leading-relaxed mb-6 border-l-4 border-primary pl-4">
-            {update.excerpt}
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        {isSample && (
+          <p className="mb-6 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground">
+            This is a sample page with made-up updates and photos. It is only visible in preview, not on the public site.
           </p>
         )}
 
-        {/* Meta row */}
-        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-4 pb-4 border-b border-border">
-          {update.published_at && (
-            <span className="flex items-center gap-1.5">
-              <Calendar className="h-4 w-4" />
-              {formatDate(update.published_at)}
-            </span>
-          )}
-          <span>{entries.length} updates</span>
-        </div>
+        {/* Breadcrumb */}
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-muted-foreground mb-6 font-body">
+          <Link to="/" className="hover:text-foreground transition-colors">Home</Link>
+          <ChevronRight className="h-3.5 w-3.5" />
+          <Link to="/live" className="hover:text-foreground transition-colors">Live</Link>
+          <ChevronRight className="h-3.5 w-3.5" />
+          <span className="text-foreground font-medium truncate max-w-[220px]">{update.title}</span>
+        </nav>
 
-        {/* Share */}
-        <div className="flex items-center gap-2 mb-8">
-          <span className="text-sm font-semibold text-foreground mr-1">Share:</span>
-          <button onClick={shareFacebook} className="p-2 rounded-full bg-muted hover:bg-primary/10 transition-colors" title="Share on Facebook">
-            <Facebook className="h-4 w-4 text-foreground" />
-          </button>
-          <button onClick={shareTwitter} className="p-2 rounded-full bg-muted hover:bg-primary/10 transition-colors" title="Share on Twitter">
-            <Twitter className="h-4 w-4 text-foreground" />
-          </button>
-          <button onClick={copyLink} className="p-2 rounded-full bg-muted hover:bg-primary/10 transition-colors" title="Copy link">
-            <Link2 className="h-4 w-4 text-foreground" />
-          </button>
-        </div>
-
-        {/* Cover image */}
-        {coverSrc && (
-          <figure className="mb-8">
-            <img
-              src={coverSrc}
-              alt={update.cover_image_alt || update.title}
-              className="w-full rounded-lg object-cover max-h-[500px]"
-              referrerPolicy="no-referrer"
-              onError={(e) => { if (!retryImageFallback(e.currentTarget)) e.currentTarget.style.display = "none"; }}
-            />
-          </figure>
-        )}
-
-        {/* Summary / Recap — shown when blog has ended */}
-        {!update.is_live && update.summary && (
-          <div className="mb-10 p-6 bg-muted/30 rounded-xl border border-border">
-            <h2 className="text-xl font-heading font-bold text-foreground mb-4 flex items-center gap-2">
-              📋 Summary
-            </h2>
-            <div
-              className="prose prose-lg max-w-none font-body text-foreground
-                prose-headings:font-heading prose-headings:text-foreground
-                prose-a:text-primary prose-a:underline
-                prose-img:rounded-lg prose-img:mx-auto
-                prose-blockquote:border-primary prose-blockquote:text-muted-foreground"
-              dangerouslySetInnerHTML={{ __html: update.summary }}
-            />
-          </div>
-        )}
-
-        {/* New entries notification */}
-        {newEntriesCount > 0 && (
-          <div className="sticky top-2 z-10 mb-4 flex justify-center">
-            <button
-              onClick={() => { window.scrollTo({ top: 0, behavior: "smooth" }); setNewEntriesCount(0); }}
-              className="bg-destructive text-destructive-foreground px-4 py-2 rounded-full text-sm font-bold shadow-lg animate-bounce"
-            >
-              {newEntriesCount} new update{newEntriesCount > 1 ? "s" : ""} ↑
-            </button>
-          </div>
-        )}
-
-        {/* Pinned entries at the top */}
-        {pinnedEntries.length > 0 && (
-          <div className="mb-8 space-y-4">
-            {pinnedEntries.map((entry) => (
-              <div key={entry.id} className="border-2 border-primary/30 rounded-xl p-5 bg-primary/5">
-                <div className="flex items-center gap-2 mb-3 text-xs text-primary font-bold uppercase">
-                  <Pin className="h-3.5 w-3.5" />
-                  Pinned Update
-                  <span className="text-muted-foreground font-normal ml-auto">
-                    {formatTime(entry.created_at)}
+        {/* Header: headline and byline beside the cover */}
+        <header className={`grid gap-8 ${coverSrc ? "lg:grid-cols-2" : ""} lg:items-start`}>
+          <div className="min-w-0">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {update.is_live ? (
+                <span className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-destructive">
+                  <span className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-destructive">
+                    <span className="h-1.5 w-1.5 rounded-full bg-destructive animate-pulse" />
                   </span>
-                </div>
-                {entry.image_url && (
-                  <img
-                    src={getProxiedAssetUrl(entry.image_url)}
-                    alt={entry.image_alt || ""}
-                    className="w-full max-h-80 object-cover rounded-lg mb-3"
-                    referrerPolicy="no-referrer"
-                  />
-                )}
-                <div
-                  className="prose prose-sm max-w-none font-body text-foreground
-                    prose-headings:font-heading prose-a:text-primary prose-img:rounded-lg"
-                  dangerouslySetInnerHTML={{ __html: entry.content }}
-                />
+                  Live updates
+                </span>
+              ) : (
+                <span className="inline-flex items-center text-sm font-bold uppercase tracking-wide text-muted-foreground">
+                  Live coverage · Ended
+                </span>
+              )}
+              {update.is_live && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  Auto-refreshing
+                </span>
+              )}
+            </div>
+
+            <h1 className="font-heading text-3xl sm:text-4xl lg:text-[2.6rem] font-bold leading-tight text-foreground">
+              {update.title}
+            </h1>
+
+            <div className="mt-5 flex items-center gap-3">
+              <div className="flex -space-x-2">
+                {authors.map((name) => (
+                  <span
+                    key={name}
+                    aria-hidden="true"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-background bg-primary text-xs font-bold text-primary-foreground"
+                  >
+                    {initials(name)}
+                  </span>
+                ))}
               </div>
-            ))}
+              <p className="text-sm text-muted-foreground">
+                By <span className="font-semibold text-foreground">{authors.join(" and ")}</span>
+              </p>
+            </div>
+
+            <p className="mt-3 text-sm text-muted-foreground">
+              {update.published_at && <time dateTime={update.published_at}>{formatDate(update.published_at)}</time>}
+              {update.updated_at && <> · Updated {formatRelative(update.updated_at)}</>}
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-sm font-semibold text-foreground">Share</span>
+              <button onClick={shareFacebook} className="flex h-9 w-9 items-center justify-center rounded-full bg-muted hover:bg-primary/10 transition-colors" aria-label="Share on Facebook" title="Share on Facebook">
+                <Facebook className="h-4 w-4 text-foreground" />
+              </button>
+              <button onClick={shareTwitter} className="flex h-9 w-9 items-center justify-center rounded-full bg-muted hover:bg-primary/10 transition-colors" aria-label="Share on X" title="Share on X">
+                <Twitter className="h-4 w-4 text-foreground" />
+              </button>
+              <button onClick={copyLink} className="flex h-9 w-9 items-center justify-center rounded-full bg-muted hover:bg-primary/10 transition-colors" aria-label="Copy link" title="Copy link">
+                <Link2 className="h-4 w-4 text-foreground" />
+              </button>
+            </div>
           </div>
-        )}
 
-        {/* Timeline */}
-        {entries.length > 0 ? (
-          <div className="space-y-0">
-            <h2 className="text-lg font-heading font-bold text-foreground mb-6">
-              {update.is_live ? "Live Reporting" : "Full Timeline"}
-            </h2>
-            {Object.entries(groupedByDate).map(([date, dayEntries]) => (
-              <div key={date}>
-                {/* Date separator */}
-                <div className="flex items-center gap-3 mb-4 mt-2">
-                  <div className="h-px flex-1 bg-border" />
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    {date}
-                  </span>
-                  <div className="h-px flex-1 bg-border" />
-                </div>
+          {coverSrc && (
+            <figure className="min-w-0">
+              <img
+                src={coverSrc}
+                alt={update.cover_image_alt || update.title}
+                width={1600}
+                height={900}
+                {...{ fetchpriority: "high" }}
+                className="aspect-video w-full rounded-xl object-cover"
+                referrerPolicy="no-referrer"
+                onError={(e) => { if (!retryImageFallback(e.currentTarget)) e.currentTarget.style.display = "none"; }}
+              />
+              {update.cover_caption && (
+                <figcaption className="mt-2 text-sm text-muted-foreground">{update.cover_caption}</figcaption>
+              )}
+            </figure>
+          )}
+        </header>
 
-                <div className="relative border-l-2 border-destructive/20 ml-3 space-y-0">
-                  {dayEntries.map((entry) => (
-                    <div key={entry.id} className="relative pl-6 pb-6 group">
-                      {/* Timeline dot */}
-                      <div className={`absolute -left-[7px] top-2 w-3 h-3 rounded-full border-2 border-background ${
-                        entry.is_pinned ? "bg-primary" : "bg-destructive/60"
-                      }`} />
+        <div className="mt-8 max-w-3xl">
+          {/* Key points */}
+          {keyPoints.length > 0 ? (
+            <div className="border-b border-border pb-6">
+              <ul className="space-y-2 pl-5 text-lg leading-relaxed text-foreground list-disc marker:text-destructive">
+                {visiblePoints.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+              {keyPoints.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllPoints((v) => !v)}
+                  aria-expanded={showAllPoints}
+                  className="mt-3 text-sm font-semibold text-foreground underline underline-offset-4 hover:text-primary"
+                >
+                  {showAllPoints ? "Show less" : "Read more"}
+                </button>
+              )}
+            </div>
+          ) : (
+            update.excerpt && (
+              <p className="border-b border-border pb-6 text-lg leading-relaxed text-foreground">{update.excerpt}</p>
+            )
+          )}
 
-                      <div className="rounded-lg">
-                        {/* Time */}
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="text-sm font-bold text-foreground">
-                            {formatTime(entry.created_at)}
-                          </span>
-                          {entry.author_name && (
-                            <span className="text-xs text-muted-foreground">
-                              by {entry.author_name}
-                            </span>
-                          )}
-                          {entry.is_pinned && (
-                            <span className="inline-flex items-center gap-1 text-xs text-primary font-semibold">
-                              <Pin className="h-3 w-3" /> Pinned
-                            </span>
-                          )}
-                        </div>
+          {/* Summary / Recap — shown when coverage has ended */}
+          {!update.is_live && update.summary && (
+            <section className="mt-8 rounded-xl border border-border bg-card p-6">
+              <h2 className="mb-4 font-heading text-xl font-bold text-foreground">Summary</h2>
+              <div
+                className="prose prose-lg max-w-none font-body text-foreground
+                  prose-headings:font-heading prose-headings:text-foreground
+                  prose-a:text-primary prose-a:underline
+                  prose-img:rounded-lg prose-img:mx-auto
+                  prose-blockquote:border-primary prose-blockquote:text-muted-foreground"
+                dangerouslySetInnerHTML={{ __html: update.summary }}
+              />
+            </section>
+          )}
 
-                        {/* Entry image */}
-                        {entry.image_url && (
-                          <img
-                            src={getProxiedAssetUrl(entry.image_url)}
-                            alt={entry.image_alt || ""}
-                            className="w-full max-h-80 object-cover rounded-lg mb-3"
-                            referrerPolicy="no-referrer"
-                            onError={(e) => { if (!retryImageFallback(e.currentTarget)) e.currentTarget.style.display = "none"; }}
-                          />
-                        )}
+          {/* New entries notification */}
+          {newEntriesCount > 0 && (
+            <div className="sticky top-2 z-10 mt-4 flex justify-center">
+              <button
+                onClick={() => { document.getElementById("live-timeline")?.scrollIntoView({ behavior: "smooth" }); setNewEntriesCount(0); }}
+                className="bg-destructive text-destructive-foreground px-4 py-2 rounded-full text-sm font-bold shadow-lg animate-bounce"
+              >
+                {newEntriesCount} new update{newEntriesCount > 1 ? "s" : ""} ↑
+              </button>
+            </div>
+          )}
 
-                        {/* Entry content */}
-                        <div
-                          className="prose prose-sm max-w-none font-body text-foreground
-                            prose-headings:font-heading prose-a:text-primary prose-a:underline
-                            prose-img:rounded-lg prose-img:mx-auto
-                            prose-blockquote:border-primary prose-blockquote:text-muted-foreground"
-                          dangerouslySetInnerHTML={{ __html: entry.content }}
-                        />
-                      </div>
-                    </div>
+          {entries.length > 0 ? (
+            <section id="live-timeline" className="mt-6 scroll-mt-24" aria-label="Live updates">
+              <h2 className="font-body text-sm font-normal text-muted-foreground">
+                {entries.length} {entries.length === 1 ? "Update" : "Updates"}
+              </h2>
+
+              {/* Pinned updates stay on top */}
+              {pinnedEntries.length > 0 && (
+                <div className="mt-4 space-y-8">
+                  {pinnedEntries.map((entry) => (
+                    <LiveEntryCard key={`pinned-${entry.id}`} entry={entry} onShare={shareEntry} />
                   ))}
                 </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-16 text-muted-foreground">
-            <p className="text-lg mb-2">No updates yet.</p>
-            {update.is_live && (
-              <p className="text-sm">Stay tuned — updates will appear here automatically.</p>
-            )}
-          </div>
-        )}
+              )}
+
+              {/* Timeline */}
+              <ol className="relative mt-4 before:absolute before:bottom-0 before:left-[12px] before:top-0 before:w-px before:bg-border">
+                {entries.map((entry, i) => {
+                  const day = formatDate(entry.created_at);
+                  const newDay = i > 0 && day !== formatDate(entries[i - 1].created_at);
+                  const old = Date.now() - new Date(entry.created_at).getTime() >= 24 * 60 * 60 * 1000;
+                  return (
+                    <li key={entry.id} id={`update-${entry.id}`} className="relative scroll-mt-24 pb-6">
+                      {newDay && (
+                        <div className="relative mb-2 flex items-center gap-3 bg-background py-2">
+                          <div className="h-px flex-1 bg-border" />
+                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{day}</span>
+                          <div className="h-px flex-1 bg-border" />
+                        </div>
+                      )}
+                      <div className="relative flex items-center gap-2 py-3 pl-[4px]">
+                        <span className="flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border-2 border-destructive bg-background">
+                          <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
+                        </span>
+                        <time dateTime={entry.created_at} className="text-sm text-muted-foreground">
+                          <span className="font-bold text-foreground">{old ? day : formatRelative(entry.created_at)}</span>{" "}
+                          ({formatTime(entry.created_at)})
+                        </time>
+                      </div>
+                      <LiveEntryCard entry={entry} onShare={shareEntry} />
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ) : (
+            <div className="text-center py-16 text-muted-foreground">
+              <p className="text-lg mb-2">No updates yet.</p>
+              {update.is_live && (
+                <p className="text-sm">Stay tuned. Updates will appear here automatically.</p>
+              )}
+            </div>
+          )}
+        </div>
       </main>
       <SiteFooter />
     </div>

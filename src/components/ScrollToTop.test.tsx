@@ -3,6 +3,15 @@ import { createMemoryRouter, RouterProvider, Outlet } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ScrollToTop from "./ScrollToTop";
 
+// The test browser's AbortSignal is not the one Node's Request accepts, which makes
+// router.navigate throw before ScrollToTop runs; drop the signal for these tests.
+const NodeRequest = globalThis.Request;
+globalThis.Request = class extends NodeRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, init ? { ...init, signal: undefined } : init);
+  }
+} as typeof Request;
+
 let scrollY = 0;
 const scrollTo = vi.fn((opts: ScrollToOptions) => {
   scrollY = opts.top ?? 0;
