@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { mongoApi, MongoLiveUpdate, CreateLiveUpdatePayload, LiveBlogEntry } from "@/lib/mongoApi";
+import { parseLines, parseNames } from "@/lib/liveEntry";
 import { toast } from "sonner";
 import {
   Radio, PlusCircle, Search, Edit, Trash2, Eye, ArrowLeft, Save, Send, X,
@@ -19,6 +20,10 @@ import {
 } from "@/components/ui/alert-dialog";
 
 type View = "list" | "create" | "edit";
+type EntryLabel = "none" | "breaking" | "developing";
+
+const selectClass =
+  "h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const AdminLiveUpdatesPage = () => {
   const qc = useQueryClient();
@@ -34,6 +39,9 @@ const AdminLiveUpdatesPage = () => {
   const [summary, setSummary] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
   const [coverAlt, setCoverAlt] = useState("");
+  const [coverCaption, setCoverCaption] = useState("");
+  const [keyPointsText, setKeyPointsText] = useState("");
+  const [authorsText, setAuthorsText] = useState("");
   const [isLive, setIsLive] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -41,14 +49,22 @@ const AdminLiveUpdatesPage = () => {
   const [entryContent, setEntryContent] = useState("");
   const [entryImageUrl, setEntryImageUrl] = useState("");
   const [entryImageAlt, setEntryImageAlt] = useState("");
+  const [entryTitle, setEntryTitle] = useState("");
+  const [entryLabel, setEntryLabel] = useState<EntryLabel>("none");
+  const [entryImageCaption, setEntryImageCaption] = useState("");
+  const [entryAuthor, setEntryAuthor] = useState("");
   const [postingEntry, setPostingEntry] = useState(false);
+  // Remounts the entry editor after posting so its text box starts empty again
+  const [entryEditorKey, setEntryEditorKey] = useState(0);
   const [showImageUpload, setShowImageUpload] = useState(false);
   const [entries, setEntries] = useState<LiveBlogEntry[]>([]);
 
   const resetForm = () => {
     setTitle(""); setSlug(""); setExcerpt(""); setSummary("");
     setCoverUrl(""); setCoverAlt(""); setIsLive(true);
+    setCoverCaption(""); setKeyPointsText(""); setAuthorsText("");
     setEntryContent(""); setEntryImageUrl(""); setEntryImageAlt("");
+    setEntryTitle(""); setEntryLabel("none"); setEntryImageCaption(""); setEntryAuthor("");
     setEntries([]); setShowImageUpload(false);
   };
 
@@ -91,6 +107,9 @@ const AdminLiveUpdatesPage = () => {
       setSummary(item.summary || "");
       setCoverUrl(item.cover_image_url || "");
       setCoverAlt(item.cover_image_alt || "");
+      setCoverCaption(item.cover_caption || "");
+      setKeyPointsText((item.key_points || []).join("\n"));
+      setAuthorsText((item.authors || []).join(", "));
       setIsLive(item.is_live);
       setEntries(item.entries || []);
       setView("edit");
@@ -110,6 +129,9 @@ const AdminLiveUpdatesPage = () => {
         summary: summary.trim(),
         cover_image_url: coverUrl || null,
         cover_image_alt: coverAlt || null,
+        cover_caption: coverCaption.trim() || null,
+        key_points: parseLines(keyPointsText),
+        authors: parseNames(authorsText),
         is_live: isLive,
         publication_status: "published",
       };
@@ -143,9 +165,17 @@ const AdminLiveUpdatesPage = () => {
         content: entryContent,
         image_url: entryImageUrl || null,
         image_alt: entryImageAlt || null,
+        title: entryTitle.trim() || null,
+        label: entryLabel === "none" ? null : entryLabel,
+        image_caption: entryImageUrl ? entryImageCaption.trim() || null : null,
+        author_name: entryAuthor.trim() || null,
       });
       setEntries((prev) => [result.entry, ...prev]);
       setEntryContent("");
+      setEntryEditorKey((k) => k + 1);
+      setEntryTitle("");
+      setEntryLabel("none");
+      setEntryImageCaption("");
       setEntryImageUrl("");
       setEntryImageAlt("");
       setShowImageUpload(false);
@@ -176,6 +206,18 @@ const AdminLiveUpdatesPage = () => {
         prev.map((e) => (e.id === entryId ? { ...e, is_pinned: pinned } : e))
       );
       toast.success(pinned ? "Entry pinned" : "Entry unpinned");
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update entry");
+    }
+  };
+
+  const handleLabelEntry = async (entryId: string, value: EntryLabel) => {
+    if (!editId) return;
+    const label = value === "none" ? null : value;
+    try {
+      await mongoApi.updateLiveEntry(editId, entryId, { label });
+      setEntries((prev) => prev.map((e) => (e.id === entryId ? { ...e, label } : e)));
+      toast.success(label ? `Marked as ${label}` : "Badge removed");
     } catch (e: any) {
       toast.error(e.message || "Failed to update entry");
     }
@@ -227,6 +269,20 @@ const AdminLiveUpdatesPage = () => {
                 onImageAltChange={setCoverAlt}
               />
             </div>
+            <div>
+              <Label htmlFor="live-cover-caption" className="mb-1.5">Cover photo caption</Label>
+              <Input id="live-cover-caption" value={coverCaption} onChange={(e) => setCoverCaption(e.target.value)} maxLength={300} placeholder="Shown under the cover photo — e.g. Crowds gather in Roseau. Photo: Dominica News" />
+            </div>
+            <div>
+              <Label htmlFor="live-authors" className="mb-1.5">Reporters</Label>
+              <Input id="live-authors" value={authorsText} onChange={(e) => setAuthorsText(e.target.value)} placeholder="Names separated by commas — e.g. Jane Doe, John Smith" />
+              <p className="mt-1 text-xs text-muted-foreground">Shown as the byline under the headline. Leave empty to show "Dominica News".</p>
+            </div>
+            <div>
+              <Label htmlFor="live-key-points" className="mb-1.5">What you need to know</Label>
+              <Textarea id="live-key-points" value={keyPointsText} onChange={(e) => setKeyPointsText(e.target.value)} rows={5} placeholder={"One key point per line\nRoads into Roseau are closed until 6 PM\nThe Prime Minister speaks at 4 PM"} />
+              <p className="mt-1 text-xs text-muted-foreground">One point per line, up to 8. Shown as bullet points under the headline.</p>
+            </div>
             <div className="flex items-center gap-3 p-4 rounded-lg border border-border bg-background">
               <Switch checked={isLive} onCheckedChange={setIsLive} />
               <div>
@@ -269,7 +325,21 @@ const AdminLiveUpdatesPage = () => {
                 <MessageSquarePlus className="h-5 w-5 text-destructive" />
                 Post New Update
               </h3>
-              <RichTextEditor value={entryContent} onChange={setEntryContent} />
+              <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+                <div>
+                  <Label htmlFor="entry-title" className="mb-1.5">Headline</Label>
+                  <Input id="entry-title" value={entryTitle} onChange={(e) => setEntryTitle(e.target.value)} maxLength={200} placeholder="Short headline for this update" />
+                </div>
+                <div>
+                  <Label htmlFor="entry-label" className="mb-1.5 block">Badge</Label>
+                  <select id="entry-label" value={entryLabel} onChange={(e) => setEntryLabel(e.target.value as EntryLabel)} className={`${selectClass} w-full sm:w-44`}>
+                    <option value="none">No badge</option>
+                    <option value="breaking">Breaking</option>
+                    <option value="developing">Developing</option>
+                  </select>
+                </div>
+              </div>
+              <RichTextEditor key={entryEditorKey} value={entryContent} onChange={setEntryContent} />
 
               {showImageUpload ? (
                 <div className="space-y-2">
@@ -279,9 +349,13 @@ const AdminLiveUpdatesPage = () => {
                     onImageUrlChange={setEntryImageUrl}
                     onImageAltChange={setEntryImageAlt}
                   />
+                  <div>
+                    <Label htmlFor="entry-image-caption" className="mb-1.5">Photo caption</Label>
+                    <Input id="entry-image-caption" value={entryImageCaption} onChange={(e) => setEntryImageCaption(e.target.value)} maxLength={300} placeholder="Shown under the photo" />
+                  </div>
                   <button
                     type="button"
-                    onClick={() => { setShowImageUpload(false); setEntryImageUrl(""); setEntryImageAlt(""); }}
+                    onClick={() => { setShowImageUpload(false); setEntryImageUrl(""); setEntryImageAlt(""); setEntryImageCaption(""); }}
                     className="text-xs text-muted-foreground hover:text-foreground"
                   >
                     Remove image
@@ -296,6 +370,11 @@ const AdminLiveUpdatesPage = () => {
                   + Add image to this entry
                 </button>
               )}
+
+              <div>
+                <Label htmlFor="entry-author" className="mb-1.5">Reported by</Label>
+                <Input id="entry-author" value={entryAuthor} onChange={(e) => setEntryAuthor(e.target.value)} maxLength={80} placeholder="Reporter's name (optional)" className="sm:max-w-sm" />
+              </div>
 
               <Button
                 onClick={handlePostEntry}
@@ -343,6 +422,16 @@ const AdminLiveUpdatesPage = () => {
                           )}
                         </div>
                         <div className="flex items-center gap-1">
+                          <select
+                            aria-label="Badge"
+                            value={entry.label || "none"}
+                            onChange={(e) => handleLabelEntry(entry.id, e.target.value as EntryLabel)}
+                            className={`${selectClass} h-8 px-2 text-xs`}
+                          >
+                            <option value="none">No badge</option>
+                            <option value="breaking">Breaking</option>
+                            <option value="developing">Developing</option>
+                          </select>
                           <button
                             onClick={() => handlePinEntry(entry.id, !entry.is_pinned)}
                             className="p-1.5 hover:bg-muted rounded transition-colors"
@@ -360,18 +449,28 @@ const AdminLiveUpdatesPage = () => {
                         </div>
                       </div>
 
+                      {entry.title && (
+                        <p className="mb-2 font-heading text-base font-bold text-foreground">{entry.title}</p>
+                      )}
+
                       {entry.image_url && (
                         <img
                           src={entry.image_url}
                           alt={entry.image_alt || ""}
-                          className="w-full max-h-64 object-cover rounded-lg mb-3"
+                          className="w-full max-h-64 object-cover rounded-lg mb-1"
                         />
+                      )}
+                      {entry.image_url && (
+                        <p className="mb-3 text-xs text-muted-foreground">{entry.image_caption || ""}</p>
                       )}
 
                       <div
                         className="prose prose-sm max-w-none text-foreground font-body"
                         dangerouslySetInnerHTML={{ __html: entry.content }}
                       />
+                      {entry.author_name && (
+                        <p className="mt-2 text-xs text-muted-foreground">Reported by {entry.author_name}</p>
+                      )}
                     </div>
                   </div>
                 ))}

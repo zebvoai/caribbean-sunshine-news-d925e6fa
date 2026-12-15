@@ -242,6 +242,9 @@ export interface CreateLiveUpdatePayload {
   summary?: string;
   cover_image_url?: string | null;
   cover_image_alt?: string | null;
+  cover_caption?: string | null;
+  key_points?: string[];
+  authors?: string[];
   is_live?: boolean;
   publication_status?: string;
   meta_title?: string | null;
@@ -543,6 +546,9 @@ export const mongoApi = {
     image_alt?: string | null;
     author_name?: string | null;
     is_pinned?: boolean;
+    title?: string | null;
+    label?: "breaking" | "developing" | null;
+    image_caption?: string | null;
   }): Promise<{ success: boolean; entry: LiveBlogEntry }> {
     return post<{ success: boolean; entry: LiveBlogEntry }>(
       { resource: "liveupdates/entries", id: liveUpdateId },
@@ -561,6 +567,10 @@ export const mongoApi = {
     image_url: string | null;
     image_alt: string | null;
     is_pinned: boolean;
+    title: string | null;
+    label: "breaking" | "developing" | null;
+    image_caption: string | null;
+    author_name: string | null;
   }>): Promise<{ success: boolean }> {
     return requestWithFallback<{ success: boolean }>(
       { resource: "liveupdates/entries", id: liveUpdateId, entry_id: entryId },

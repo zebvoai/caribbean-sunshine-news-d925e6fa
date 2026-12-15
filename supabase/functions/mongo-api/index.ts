@@ -963,6 +963,17 @@ Deno.serve(async (req) => {
 
     // ── LIVE UPDATES ─────────────────────────────────────────────────────────
 
+    // Live-blog text helpers: trimmed strings, capped lists, known badge values only
+    const cleanText = (v: unknown, max = 300): string | null => {
+      const s = typeof v === "string" ? v.trim().slice(0, max) : "";
+      return s || null;
+    };
+    const cleanList = (v: unknown, maxItems: number, maxLen: number): string[] =>
+      Array.isArray(v)
+        ? v.map((x) => cleanText(x, maxLen)).filter((x): x is string => !!x).slice(0, maxItems)
+        : [];
+    const cleanLabel = (v: unknown): string | null => (v === "breaking" || v === "developing" ? v : null);
+
     // Helper to normalize a live-blog entry
     const normEntry = (e: any) => ({
       id: e.id || e._id?.toString() || crypto.randomUUID(),
@@ -972,6 +983,9 @@ Deno.serve(async (req) => {
       author_name: e.author_name || e.authorName || null,
       created_at: e.createdAt ? new Date(e.createdAt).toISOString() : new Date().toISOString(),
       is_pinned: e.isPinned || false,
+      title: e.title || null,
+      label: cleanLabel(e.label),
+      image_caption: e.imageCaption || null,
     });
 
     const normLiveUpdate = (doc: any, includeEntries = false) => {
@@ -991,6 +1005,9 @@ Deno.serve(async (req) => {
         tags: doc.tags || [],
         view_count: doc.views || 0,
         entries_count: (doc.entries || []).length,
+        key_points: Array.isArray(doc.keyPoints) ? doc.keyPoints : [],
+        authors: Array.isArray(doc.authors) ? doc.authors : [],
+        cover_caption: doc.featuredImageCaption || null,
         author_id: doc.author?.toString() || null,
         primary_category_id: doc.category?.toString() || null,
         created_at: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
@@ -1025,6 +1042,9 @@ Deno.serve(async (req) => {
           excerpt: body.excerpt || "",
           featuredImage: body.cover_image_url || null,
           featuredImageAlt: body.cover_image_alt || null,
+          featuredImageCaption: cleanText(body.cover_caption, 300),
+          keyPoints: cleanList(body.key_points, 8, 300),
+          authors: cleanList(body.authors, 6, 80),
           isLive: body.is_live !== false,
           status: body.publication_status || "published",
           publishedAt: now,
@@ -1061,6 +1081,9 @@ Deno.serve(async (req) => {
         if (body.excerpt !== undefined) update.excerpt = body.excerpt;
         if (body.cover_image_url !== undefined) update.featuredImage = body.cover_image_url;
         if (body.cover_image_alt !== undefined) update.featuredImageAlt = body.cover_image_alt;
+        if (body.cover_caption !== undefined) update.featuredImageCaption = cleanText(body.cover_caption, 300);
+        if (body.key_points !== undefined) update.keyPoints = cleanList(body.key_points, 8, 300);
+        if (body.authors !== undefined) update.authors = cleanList(body.authors, 6, 80);
         if (body.is_live !== undefined) update.isLive = body.is_live;
         if (body.publication_status !== undefined) update.status = body.publication_status;
         if (body.meta_title !== undefined || body.meta_description !== undefined) {
@@ -1116,7 +1139,10 @@ Deno.serve(async (req) => {
           content: body.content || "",
           imageUrl: body.image_url || null,
           imageAlt: body.image_alt || null,
-          authorName: body.author_name || null,
+          authorName: cleanText(body.author_name, 80),
+          title: cleanText(body.title, 200),
+          label: cleanLabel(body.label),
+          imageCaption: cleanText(body.image_caption, 300),
           isPinned: body.is_pinned || false,
           createdAt: now,
         };
@@ -1148,6 +1174,10 @@ Deno.serve(async (req) => {
         if (body.image_url !== undefined) setFields["entries.$.imageUrl"] = body.image_url;
         if (body.image_alt !== undefined) setFields["entries.$.imageAlt"] = body.image_alt;
         if (body.is_pinned !== undefined) setFields["entries.$.isPinned"] = body.is_pinned;
+        if (body.title !== undefined) setFields["entries.$.title"] = cleanText(body.title, 200);
+        if (body.label !== undefined) setFields["entries.$.label"] = cleanLabel(body.label);
+        if (body.image_caption !== undefined) setFields["entries.$.imageCaption"] = cleanText(body.image_caption, 300);
+        if (body.author_name !== undefined) setFields["entries.$.authorName"] = cleanText(body.author_name, 80);
         await db.collection("liveupdates").updateOne(
           { _id: new ObjectId(parentId), "entries.id": entryId },
           { $set: setFields }

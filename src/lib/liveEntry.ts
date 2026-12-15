@@ -1,5 +1,23 @@
 import type { LiveBlogEntry } from "@/lib/mongoApi";
 
+/** One item per line; leading bullets or numbers are dropped, empty lines ignored. */
+export function parseLines(text: string, max = 8): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+/** Reporter names separated by commas, "and" or "&". */
+export function parseNames(text: string, max = 6): string[] {
+  return text
+    .split(/\s*(?:,|&|\band\b)\s*/i)
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .slice(0, max);
+}
+
 const stripTags = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 
 /**
