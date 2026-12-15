@@ -15,10 +15,19 @@
           el.async = true; el.src = src; if (cross) el.crossOrigin = 'anonymous';
           document.head.appendChild(el);
         }
+        // Ads never run on the admin panel; src/lib/adsControl.ts keeps this in step on in-app navigation.
+        var adsLoaded = false;
+        function isAdmin() { return /^\/admin(\/|$)/.test(location.pathname); }
+        if (isAdmin()) document.documentElement.classList.add('no-ads');
+        window.__loadAds = function () {
+          if (adsLoaded || !done || isAdmin()) return;
+          adsLoaded = true;
+          add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5869551342924342', true);
+        };
         function start() {
           if (done) return; done = true;
           add('https://www.googletagmanager.com/gtag/js?id=G-FJE70XDN9M');
-          add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5869551342924342', true);
+          window.__loadAds();
         }
         ['pointerdown','keydown','scroll','touchstart'].forEach(function (e) {
           window.addEventListener(e, start, { once: true, passive: true });

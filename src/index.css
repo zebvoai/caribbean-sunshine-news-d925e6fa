@@ -292,3 +292,11 @@
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background;
   }
 }
+
+/* Admin panel is ad-free: hide anything the ad script already placed (see src/lib/adsControl.ts). */
+html.no-ads ins.adsbygoogle,
+html.no-ads .google-auto-placed,
+html.no-ads iframe[id^="aswift_"],
+html.no-ads iframe[id^="google_ads_iframe"] {
+  display: none !important;
+}
