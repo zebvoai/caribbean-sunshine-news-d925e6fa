@@ -19,6 +19,7 @@ export type Database = {
           article_id: string
           category_id: string
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           category_id: string
@@ -68,6 +69,7 @@ export type Database = {
           updated_at: string
           view_count: number
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           body?: string
@@ -141,6 +143,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string | null
@@ -164,7 +167,7 @@ export type Database = {
       backup_jobs: {
         Row: {
           current_item: string | null
-          errors: Json
+          errors: NonNullable<Json>
           failed: number
           finished_at: string | null
           id: string
@@ -176,9 +179,10 @@ export type Database = {
           total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           current_item?: string | null
-          errors?: Json
+          errors?: NonNullable<Json>
           failed?: number
           finished_at?: string | null
           id?: string
@@ -192,7 +196,7 @@ export type Database = {
         }
         Update: {
           current_item?: string | null
-          errors?: Json
+          errors?: NonNullable<Json>
           failed?: number
           finished_at?: string | null
           id?: string
@@ -213,6 +217,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -239,6 +244,7 @@ export type Database = {
           primary_url: string
           size_bytes: number | null
         }
+        ComputedFields: never
         Insert: {
           backup_path: string
           backup_url: string
@@ -272,6 +278,7 @@ export type Database = {
           id: string
           platform: Database["public"]["Enums"]["social_platform"]
         }
+        ComputedFields: never
         Insert: {
           article_id: string
           created_at?: string
@@ -304,6 +311,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -321,8 +329,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      can_create_content: { Args: never; Returns: boolean }
-      can_publish: { Args: never; Returns: boolean }
+      can_create_content: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_publish: { Args: Record<PropertyKey, never>; Returns: boolean }
       current_user_has_role: {
         Args: { _role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
