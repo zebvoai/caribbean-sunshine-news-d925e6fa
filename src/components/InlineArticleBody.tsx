@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import SocialEmbedRenderer from "@/components/SocialEmbedRenderer";
+import ArticleVideoPlayer from "@/components/ArticleVideoPlayer";
 import { applyEntityLinks, ensureImageAlts, extractHeadings, injectHeadingIds, countWords } from "@/lib/entityLinker";
 
 interface InlineArticleBodyProps {
@@ -56,11 +57,13 @@ const InlineArticleBody = ({
     const attrPattern = `<div[^>]*data-embed-platform="[^"]*"[^>]*>[\\s\\S]*?<\\/div>`;
     const platformAlts = PLATFORM_NAMES.join("|");
     const plainPattern = `<p[^>]*>\\s*📎\\s*<strong>(${platformAlts})<\\/strong>\\s*embed:\\s*(?:<a[^>]*>\\s*)?(https?:\\/\\/[^<\\s]+?)(?:\\s*<\\/a>)?\\s*<\\/p>`;
-    const combinedRegex = new RegExp(`(?:${attrPattern})|(?:${plainPattern})`, "gi");
+    const videoPattern = `<figure[^>]*>\\s*<video\\b[^>]*>[\\s\\S]*?<\\/video>[\\s\\S]*?<\\/figure>|<video\\b[^>]*>[\\s\\S]*?<\\/video>`;
+    const combinedRegex = new RegExp(`(?:${videoPattern})|(?:${attrPattern})|(?:${plainPattern})`, "gi");
 
     const result: Array<
       | { type: "html"; content: string }
       | { type: "embed"; platform: string; url: string; code: string }
+      | { type: "video"; content: string }
     > = [];
 
     let lastIndex = 0;
@@ -72,6 +75,11 @@ const InlineArticleBody = ({
       }
 
       const tag = match[0];
+      if (/^<(?:figure|video)\b/i.test(tag)) {
+        result.push({ type: "video", content: tag });
+        lastIndex = match.index + tag.length;
+        continue;
+      }
       let platform = "";
       let url = "";
       let code = "";
@@ -131,7 +139,7 @@ const InlineArticleBody = ({
     </nav>
   );
 
-  const hasEmbeds = segments.some((s) => s.type === "embed");
+  const hasEmbeds = segments.some((s) => s.type !== "html");
   if (!hasEmbeds) {
     return (
       <>
@@ -157,6 +165,16 @@ const InlineArticleBody = ({
               dangerouslySetInnerHTML={{ __html: segment.content }}
             />
           ) : null;
+        }
+
+        if (segment.type === "video") {
+          const doc = new DOMParser().parseFromString(segment.content, "text/html");
+          const video = doc.querySelector("video");
+          const src = video?.getAttribute("src") || video?.querySelector("source")?.getAttribute("src");
+          if (!src || !/^(https?:\/\/|\/)/i.test(src)) return null;
+          return <ArticleVideoPlayer key={idx} src={src} poster={video?.getAttribute("poster") || undefined}
+            title={video?.getAttribute("aria-label") || "Article video"} caption={doc.querySelector("figcaption")?.textContent || undefined}
+            tracks={Array.from(video?.querySelectorAll("track") || []).map((track) => ({ src: track.getAttribute("src") || "", kind: track.getAttribute("kind") || "subtitles", srcLang: track.getAttribute("srclang") || "en", label: track.getAttribute("label") || "Subtitles" }))} />;
         }
 
         return (

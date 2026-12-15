@@ -6,3 +6,4 @@
 - The sitemap function pages through every published article (1,000 at a time) because the data API defaults to 50 results.
 - Page titles go through `buildSeoTitle` (src/lib/seoTitle.ts) and the matching `seoTitle` in og-proxy, so browser and crawler titles stay within 60 characters.
 - `api/og-meta.ts` passes the og-proxy status through unchanged, and og-proxy/sitemap return 503 on backend errors so crawlers never index placeholder or empty pages.
+- Render inline article video HTML through ArticleVideoPlayer in InlineArticleBody, preserving sources, posters and captions without rewriting stored articles.
