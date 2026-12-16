@@ -57,7 +57,7 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
             alt={entry.image_alt || ""}
             loading="lazy"
             decoding="async"
-            className="w-full max-h-[520px] rounded-lg object-cover"
+            className="mx-auto block h-auto max-h-[85vh] w-auto max-w-full rounded-lg object-contain"
             referrerPolicy="no-referrer"
             onError={(e) => { if (!retryImageFallback(e.currentTarget)) e.currentTarget.style.display = "none"; }}
           />
