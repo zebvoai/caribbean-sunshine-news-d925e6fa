@@ -2,6 +2,7 @@ import { z } from "npm:zod@3";
 import { getLivePhotos } from "../_shared/livePhotos.ts";
 import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
+import { publishEntryToFacebook, shouldPostToFacebook } from "./facebookPost.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -1021,6 +1022,7 @@ Deno.serve(async (req) => {
       title: e.title || null,
       label: cleanLabel(e.label),
       image_caption: e.imageCaption || null,
+      facebook_post: e.facebook?.status ? { status: e.facebook.status, url: e.facebook.url || null, error: e.facebook.error || null } : null,
     });
 
     const normLiveUpdate = (doc: any, includeEntries = false) => {
@@ -1187,11 +1189,30 @@ Deno.serve(async (req) => {
           isPinned: body.is_pinned || false,
           createdAt: now,
         };
+        const coverage = await db.collection("liveupdates").findOne(
+          { _id: new ObjectId(parentId) },
+          { projection: { slug: 1, status: 1 } }
+        );
+        if (!coverage) return jsonError("Live update not found", 404);
+        const toFacebook = shouldPostToFacebook(coverage, entry);
+        const saved: any = toFacebook ? { ...entry, facebook: { status: "sending", url: null, error: null } } : entry;
         await db.collection("liveupdates").updateOne(
           { _id: new ObjectId(parentId) },
-          { $push: { entries: entry }, $set: { updatedAt: now } }
+          { $push: { entries: saved }, $set: { updatedAt: now } }
         );
-        return jsonResponse({ success: true, entry: normEntry(entry) });
+        if (toFacebook) {
+          // Runs after the response so a slow or failing Facebook post never delays or blocks the update.
+          const task = publishEntryToFacebook(coverage, entry, {
+            fetch,
+            lovableKey: Deno.env.get("LOVABLE_API_KEY"),
+            zernioKey: Deno.env.get("UDC_ZERNIO_API_KEY"),
+          }).then((result) => db.collection("liveupdates").updateOne(
+            { _id: new ObjectId(parentId), "entries.id": entry.id },
+            { $set: { "entries.$.facebook": { ...result, at: new Date() } } }
+          )).catch((e) => console.error("Facebook post bookkeeping failed:", e));
+          (globalThis as any).EdgeRuntime?.waitUntil?.(task);
+        }
+        return jsonResponse({ success: true, entry: normEntry(saved) });
       }
 
       // DELETE — remove an entry by entry id

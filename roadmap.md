@@ -9,3 +9,8 @@
 # Live entry authors
 - [x] Let admins select one or more author profiles for each live timeline entry and show their byline publicly.
 - [x] Verified the picker, deployed save handler and public byline with real author profiles; all 48 regression tests passed and temporary test coverage was removed.
+
+# Facebook posting for live updates
+- [x] Connect Zernio and find the Dominica News Facebook Page.
+- [x] Post each new update on published live coverage to Facebook (headline, text, link, photos), without delaying the update.
+- [ ] Confirm with the first real update that the post appears on the Facebook Page.

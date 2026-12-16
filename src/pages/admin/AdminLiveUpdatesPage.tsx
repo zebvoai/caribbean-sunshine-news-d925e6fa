@@ -160,6 +160,20 @@ const AdminLiveUpdatesPage = () => {
     }
   };
 
+  // While a Facebook post is still being sent, refresh the timeline so its outcome appears.
+  const sendingToFacebook = entries.some((e) => e.facebook_post?.status === "sending" && Date.now() - new Date(e.created_at).getTime() < 3 * 60_000);
+  useEffect(() => {
+    if (!editId || !sendingToFacebook) return;
+    const timer = setInterval(async () => {
+      try {
+        const item = await mongoApi.getLiveUpdateById(editId);
+        const fresh = new Map((item.entries || []).map((e) => [e.id, e.facebook_post]));
+        setEntries((prev) => prev.map((e) => (fresh.has(e.id) ? { ...e, facebook_post: fresh.get(e.id) } : e)));
+      } catch { /* try again on the next tick */ }
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [editId, sendingToFacebook]);
+
   const handlePostEntry = async () => {
     if (!editId) return;
     if (!entryContent.trim() || entryContent === "<p></p>") {
@@ -474,6 +488,18 @@ const AdminLiveUpdatesPage = () => {
                       />
                       {entry.author_name && (
                         <p className="mt-2 text-xs text-muted-foreground">Posted by {entry.author_name}</p>
+                      )}
+                      {entry.facebook_post && (
+                        <p className="mt-2 text-xs text-muted-foreground" data-testid="facebook-status">
+                          {entry.facebook_post.status === "sending" && "Sending to Facebook…"}
+                          {entry.facebook_post.status === "unconfirmed" && "Sent to Facebook; not confirmed yet"}
+                          {entry.facebook_post.status === "posted" && (entry.facebook_post.url
+                            ? <a href={entry.facebook_post.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Posted to Facebook</a>
+                            : "Posted to Facebook")}
+                          {entry.facebook_post.status === "failed" && (
+                            <span className="text-destructive">Facebook post failed{entry.facebook_post.error ? `: ${entry.facebook_post.error}` : ""}</span>
+                          )}
+                        </p>
                       )}
                     </div>
                   </div>

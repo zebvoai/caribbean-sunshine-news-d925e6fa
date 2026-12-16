@@ -236,6 +236,8 @@ export interface LiveBlogEntry {
   label?: "breaking" | "developing" | null;
   /** Optional caption shown under the entry image. */
   image_caption?: string | null;
+  /** Outcome of the automatic Facebook Page post for this entry; null when none was sent. */
+  facebook_post?: { status: "sending" | "posted" | "unconfirmed" | "failed"; url: string | null; error: string | null } | null;
 }
 
 export interface CreateLiveUpdatePayload {
