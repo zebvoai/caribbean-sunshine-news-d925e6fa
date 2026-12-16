@@ -18,7 +18,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const upstream = await fetch(
-      page === "home" ? `${EDGE_FN_URL}?page=home` : `${EDGE_FN_URL}?slug=${encodeURIComponent(slug!)}`,
+      page === "home" ? `${EDGE_FN_URL}?page=home` : `${EDGE_FN_URL}?slug=${encodeURIComponent(slug!)}${page === "live" ? "&page=live" : ""}`,
       {
         headers: {
           Authorization: `Bearer ${ANON_KEY}`,

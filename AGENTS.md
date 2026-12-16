@@ -11,3 +11,4 @@
 - Sample or demo content is gated with `isPreviewHost` (src/lib/previewHost.ts), which is true only for editor previews and localhost; the older "lovable.app" host checks also match the published site, so never use them to hide content.
 - Live timeline entries render through `LiveEntryCard`, with headline and body taken from `splitLiveEntry` (src/lib/liveEntry.ts) so entries without a stored headline still get one from a leading heading.
 - LiveEntryCard photo previews use the shared Radix Dialog for focus management, Escape dismissal and compact uncropped thumbnails.
+- Live coverage crawler requests use the live og-proxy branch via Vercel's /live/:slug rewrite; only published coverage is exposed, with self-referencing metadata and share-sized storage images.

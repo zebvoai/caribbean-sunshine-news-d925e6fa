@@ -1,4 +1,5 @@
 import { MongoClient, ObjectId } from "npm:mongodb@6";
+import { liveMetadata } from "./liveMetadata.ts";
 
 const DB_NAME = "test";
 let cachedClient: MongoClient | null = null;
@@ -272,6 +273,19 @@ Deno.serve(async (req) => {
 
   try {
     const db = await getDb();
+    if (params.get("page") === "live") {
+      const live = await db.collection("liveupdates").findOne({
+        slug, status: "published", $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }],
+      });
+      if (!live) return new Response(
+        `<!doctype html><html><head><title>Live coverage not found</title><meta name="robots" content="noindex, follow"></head><body><h1>Live coverage not found</h1></body></html>`,
+        { status: 404, headers: { ...headers, "Cache-Control": "no-store" } },
+      );
+      const metadata = liveMetadata(live, SITE_URL);
+      return new Response(buildHtml({ ...metadata, title: `${seoTitle(metadata.title)} | ${SITE_NAME}` }), {
+        status: 200, headers,
+      });
+    }
     const doc = await db.collection("articles").findOne(
       { slug, status: "published", $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }] },
       {
