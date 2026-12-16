@@ -19,3 +19,4 @@
 - Live entry bylines store selected author IDs in `authorIds`; mongo-api resolves their names from author profiles and keeps legacy `authorName` bylines readable.
 - News sitemaps include published articles and live coverage within 48 hours of original publication, paginate all articles, split at 1,000 entries, and return 503 on read failures; never fabricate lastmod dates or refresh publication dates for new live entries.
 - `google-news-tracker` takes no input and returns only appearance dates for published live pages, never Search Console click or impression figures, because the admin sign-in cannot be verified on the server.
+- New live entries on published coverage are cross-posted to Facebook by `mongo-api/facebookPost.ts` through the Zernio connector gateway, after the response (`EdgeRuntime.waitUntil`) with the entry ID as idempotency key, so a social failure never blocks or duplicates an update; the outcome is stored on the entry as `facebook`.
