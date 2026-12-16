@@ -101,6 +101,7 @@ function buildHtml(m: {
   isBreaking?: boolean;
   headline?: string;
   modified?: string;
+  structuredData?: Record<string, unknown>;
 }): string {
   const wordCount = m.body ? stripHtml(m.body).split(/\s+/).filter(Boolean).length : 0;
   const readableBody = m.body ? htmlToReadable(m.body) : "";
@@ -163,7 +164,7 @@ ${m.author ? `<meta property="article:author" content="${esc(m.author)}"/>` : ""
 <meta name="twitter:title" content="${esc(m.socialTitle || m.headline || m.title)}"/>
 <meta name="twitter:description" content="${esc(m.desc)}"/>
 <meta name="twitter:image" content="${esc(m.image)}"/>
-<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>
+<script type="application/ld+json">${JSON.stringify(m.structuredData || jsonLd).replace(/</g, "\\u003c")}</script>
 </head>
 <body>
 <header>

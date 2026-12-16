@@ -1,4 +1,3 @@
-# Multiple photos in live updates
-- [x] Add per-photo fields to the admin form and save multiple photos.
-- [x] Display galleries with compact full-photo previews and preserve old entries.
-- [x] Deploy and verify photo saving and desktop/mobile previews.
+# Live coverage search information
+- [x] Serve LiveBlogPosting with coverage times and timestamped updates to crawlers.
+- [x] Deploy and verify the live domain’s Googlebot response with six timestamped updates; all 29 regression tests passed.

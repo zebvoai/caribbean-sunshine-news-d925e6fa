@@ -5,6 +5,35 @@ import config from "../../vercel.json";
 import { buildSeoTitle } from "./seoTitle";
 
 describe("live coverage share previews", () => {
+  it("identifies ongoing coverage as a live blog without an end time", () => {
+    const m = liveMetadata({ slug: "election", title: "Election live", isLive: true,
+      publishedAt: "2026-12-16T07:54:00-04:00", updatedAt: "2026-12-16T10:30:00-04:00" }, "https://www.dominicanews.dm");
+    expect(m.structuredData["@type"]).toBe("LiveBlogPosting");
+    expect(m.structuredData.coverageStartTime).toBe("2026-12-16T11:54:00.000Z");
+    expect(m.structuredData).not.toHaveProperty("coverageEndTime");
+    expect(m.structuredData.dateModified).toBe("2026-12-16T14:30:00.000Z");
+  });
+  it("marks ended coverage with its recorded end time", () => {
+    const m = liveMetadata({ slug: "election", isLive: false, publishedAt: "2026-12-16T11:54:00Z",
+      updatedAt: "2026-12-16T15:00:00Z" }, "https://www.dominicanews.dm");
+    expect(m.structuredData.coverageEndTime).toBe("2026-12-16T15:00:00.000Z");
+  });
+  it("includes timestamped entries, reporters, photo galleries and anchored URLs newest first", () => {
+    const m = liveMetadata({ slug: "election", authors: ["News desk"], entries: [
+      { id: "first", content: "<h2>Polling opens</h2><p>Voters arrive.</p>", createdAt: "2026-12-16T12:00:00Z" },
+      { id: "second", title: "Counting starts", content: "<p>Counting is underway.</p>", createdAt: "2026-12-16T14:00:00Z", authorName: "Reporter", images: [{ url: "https://example.com/photo.jpg" }] },
+    ] }, "https://www.dominicanews.dm");
+    const [latest, first] = m.structuredData.liveBlogUpdate;
+    expect(latest).toMatchObject({ "@type": "BlogPosting", headline: "Counting starts", articleBody: "Counting is underway.",
+      url: "https://www.dominicanews.dm/live/election#update-second", datePublished: "2026-12-16T14:00:00.000Z",
+      author: { "@type": "Person", name: "Reporter" }, image: ["https://example.com/photo.jpg"] });
+    expect(first.headline).toBe("Polling opens");
+  });
+  it("does not invent dates for missing or invalid stored timestamps", () => {
+    const m = liveMetadata({ slug: "election", publishedAt: "invalid", entries: [{ content: "Update" }] }, "https://www.dominicanews.dm");
+    expect(m.structuredData.coverageStartTime).toBeUndefined();
+    expect(m.structuredData.liveBlogUpdate[0].datePublished).toBeUndefined();
+  });
   it("preserves the full social headline independently of a shorter search title", () => {
     const headline = "Dominica Live Election Update: Polling starts for 20 constituencies";
     const m = liveMetadata({ slug: "election", title: headline, seo: { metaTitle: "Dominica election updates" } }, "https://www.dominicanews.dm");

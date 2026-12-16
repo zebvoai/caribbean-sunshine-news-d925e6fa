@@ -13,5 +13,6 @@
 - Live timeline entries render through `LiveEntryCard`, with headline and body taken from `splitLiveEntry` (src/lib/liveEntry.ts) so entries without a stored headline still get one from a leading heading.
 - LiveEntryCard photo previews use the shared Radix Dialog for focus management, Escape dismissal and compact uncropped thumbnails.
 - Live coverage crawler requests use the live og-proxy branch via Vercel's /live/:slug rewrite; only published coverage is exposed, with self-referencing metadata and share-sized storage images.
+- The live og-proxy branch emits LiveBlogPosting with stored coverage timestamps and timestamped BlogPosting entries; omit coverageEndTime while active so crawlers receive the real live status.
 
 - Live entry galleries use `images` with per-photo url, alt and caption; normalize via `_shared/livePhotos.ts` with legacy single-photo fallback so older updates remain visible.
