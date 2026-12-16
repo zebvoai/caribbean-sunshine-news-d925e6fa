@@ -94,7 +94,7 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
       </div>
 
       {entry.author_name && (
-        <p className="mt-4 text-xs text-muted-foreground">Reported by {entry.author_name}</p>
+        <p className="mt-4 text-xs font-medium text-muted-foreground">Posted by {entry.author_name}</p>
       )}
 
       <button

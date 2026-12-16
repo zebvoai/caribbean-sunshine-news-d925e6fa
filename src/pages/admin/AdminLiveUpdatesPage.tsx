@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
+import LiveAuthorPicker from "@/components/admin/LiveAuthorPicker";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -52,7 +53,7 @@ const AdminLiveUpdatesPage = () => {
   const updatePhoto = (key: string, patch: Partial<LivePhoto>) => setEntryPhotos((photos) => photos.map((photo) => photo.key === key ? { ...photo, ...patch } : photo));
   const [entryTitle, setEntryTitle] = useState("");
   const [entryLabel, setEntryLabel] = useState<EntryLabel>("none");
-  const [entryAuthor, setEntryAuthor] = useState("");
+  const [entryAuthorIds, setEntryAuthorIds] = useState<string[]>([]);
   const [postingEntry, setPostingEntry] = useState(false);
   // Remounts the entry editor after posting so its text box starts empty again
   const [entryEditorKey, setEntryEditorKey] = useState(0);
@@ -63,7 +64,7 @@ const AdminLiveUpdatesPage = () => {
     setCoverUrl(""); setCoverAlt(""); setIsLive(true);
     setCoverCaption(""); setKeyPointsText(""); setAuthorsText("");
     setEntryContent(""); setEntryPhotos([]);
-    setEntryTitle(""); setEntryLabel("none"); setEntryAuthor("");
+    setEntryTitle(""); setEntryLabel("none"); setEntryAuthorIds([]);
     setEntries([]);
   };
 
@@ -72,6 +73,13 @@ const AdminLiveUpdatesPage = () => {
     queryKey: ["admin-live-updates"],
     queryFn: () => mongoApi.getLiveUpdates(),
   });
+
+  const { data: authors = [], isLoading: authorsLoading } = useQuery({
+    queryKey: ["admin-authors"],
+    queryFn: () => mongoApi.getAuthors(),
+    enabled: view !== "list",
+  });
+  const activeAuthors = authors.filter((author) => author.is_active !== false);
 
   const toggleLiveMutation = useMutation({
     mutationFn: ({ id, is_live }: { id: string; is_live: boolean }) =>
@@ -165,16 +173,16 @@ const AdminLiveUpdatesPage = () => {
         images: entryPhotos.filter((photo) => photo.url).map(({ url, alt, caption }) => ({ url, alt, caption })),
         title: entryTitle.trim() || null,
         label: entryLabel === "none" ? null : entryLabel,
-        author_name: entryAuthor.trim() || null,
+        author_ids: entryAuthorIds,
       });
       setEntries((prev) => [result.entry, ...prev]);
       setEntryContent("");
       setEntryEditorKey((k) => k + 1);
       setEntryTitle("");
       setEntryLabel("none");
-     
+      setEntryAuthorIds([]);
       setEntryPhotos([]);
-     
+
       toast.success("Entry posted!");
     } catch (e: any) {
       toast.error(e.message || "Failed to post entry");
@@ -362,8 +370,16 @@ const AdminLiveUpdatesPage = () => {
               </div>
 
               <div>
-                <Label htmlFor="entry-author" className="mb-1.5">Reported by</Label>
-                <Input id="entry-author" value={entryAuthor} onChange={(e) => setEntryAuthor(e.target.value)} maxLength={80} placeholder="Reporter's name (optional)" className="sm:max-w-sm" />
+                <Label htmlFor="entry-authors" className="mb-1.5 block">Posted by</Label>
+                <LiveAuthorPicker
+                  id="entry-authors"
+                  authors={activeAuthors}
+                  selectedIds={entryAuthorIds}
+                  onChange={setEntryAuthorIds}
+                  disabled={postingEntry}
+                  isLoading={authorsLoading}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">Choose up to 6 author profiles. Their names will appear on this update.</p>
               </div>
 
               <Button
@@ -457,7 +473,7 @@ const AdminLiveUpdatesPage = () => {
                         dangerouslySetInnerHTML={{ __html: entry.content }}
                       />
                       {entry.author_name && (
-                        <p className="mt-2 text-xs text-muted-foreground">Reported by {entry.author_name}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">Posted by {entry.author_name}</p>
                       )}
                     </div>
                   </div>

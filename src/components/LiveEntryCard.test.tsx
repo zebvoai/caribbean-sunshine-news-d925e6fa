@@ -5,6 +5,19 @@ import type { LiveBlogEntry } from "@/lib/mongoApi";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+describe("live update entries", () => {
+  it("shows the selected author byline on the public timeline", () => {
+    const entry: LiveBlogEntry = {
+      id: "attributed-update", title: "Polling station report", content: "<p>Voters are arriving steadily.</p>",
+      image_url: null, image_alt: null,
+      author_name: "Marissa Laurent and Rhea Laurent", created_at: "2026-12-16T19:00:00Z", is_pinned: false,
+    };
+    render(<LiveEntryCard entry={entry} onShare={vi.fn()} />);
+
+    expect(screen.getByText("Posted by Marissa Laurent and Rhea Laurent")).toBeTruthy();
+  });
+});
+
 describe("live update videos", () => {
   it("uses the enhanced player for stored video HTML without losing text, poster or captions", () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();

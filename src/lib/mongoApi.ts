@@ -225,6 +225,8 @@ export interface LiveBlogEntry {
   content: string;
   image_url: string | null;
   image_alt: string | null;
+  /** Selected newsroom author profiles; legacy entries may only have author_name. */
+  author_ids?: string[];
   author_name: string | null;
   created_at: string;
   is_pinned: boolean;
@@ -547,6 +549,7 @@ export const mongoApi = {
     images?: LivePhoto[];
     image_url?: string | null;
     image_alt?: string | null;
+    author_ids?: string[];
     author_name?: string | null;
     is_pinned?: boolean;
     title?: string | null;
@@ -574,6 +577,7 @@ export const mongoApi = {
     title: string | null;
     label: "breaking" | "developing" | null;
     image_caption: string | null;
+    author_ids: string[];
     author_name: string | null;
   }>): Promise<{ success: boolean }> {
     return requestWithFallback<{ success: boolean }>(

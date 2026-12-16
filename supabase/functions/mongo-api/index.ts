@@ -984,6 +984,29 @@ Deno.serve(async (req) => {
       caption: z.string().trim().max(300).nullable().optional(),
     }));
 
+    const entryAuthorIdsSchema = z.array(
+      z.string().trim().regex(/^[a-f\d]{24}$/i, "Invalid author id")
+    ).max(6);
+
+    // Resolve selected profiles on the server so public bylines use real author names.
+    const resolveEntryAuthors = async (value: unknown): Promise<
+      { ids: string[]; name: string | null } | { error: string }
+    > => {
+      const parsed = entryAuthorIdsSchema.safeParse(value);
+      if (!parsed.success) return { error: "Invalid authors: select authors from the author list" };
+      const ids = [...new Set(parsed.data.map((id) => id.toLowerCase()))];
+      const docs = ids.length
+        ? await db.collection("authors").find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }).toArray()
+        : [];
+      if (docs.length !== ids.length) return { error: "One or more selected authors no longer exist" };
+      const namesById = new Map(docs.map((author: any) => [
+        author._id.toString(),
+        typeof author.name === "string" && author.name.trim() ? author.name.trim() : "Unknown",
+      ]));
+      const name = ids.map((id) => namesById.get(id)).filter(Boolean).join(" and ") || null;
+      return { ids, name };
+    };
+
     // Helper to normalize a live-blog entry
     const normEntry = (e: any) => ({
       id: e.id || e._id?.toString() || crypto.randomUUID(),
@@ -991,6 +1014,7 @@ Deno.serve(async (req) => {
       images: getLivePhotos({ images: e.images, image_url: sanitizeImageUrl(e.image_url || e.imageUrl), image_alt: e.image_alt || e.imageAlt, image_caption: e.image_caption || e.imageCaption }),
       image_url: sanitizeImageUrl(e.image_url || e.imageUrl),
       image_alt: e.image_alt || e.imageAlt || null,
+      author_ids: Array.isArray(e.authorIds) ? e.authorIds.map((id: any) => id?.toString()).filter(Boolean) : [],
       author_name: e.author_name || e.authorName || null,
       created_at: e.createdAt ? new Date(e.createdAt).toISOString() : new Date().toISOString(),
       is_pinned: e.isPinned || false,
@@ -1146,6 +1170,8 @@ Deno.serve(async (req) => {
         const body = await req.json();
         const photos = body.images === undefined ? null : photoSchema.safeParse(body.images);
         if (photos && !photos.success) return jsonError("Invalid photos: " + photos.error.message, 400);
+        const selectedAuthors = body.author_ids === undefined ? null : await resolveEntryAuthors(body.author_ids);
+        if (selectedAuthors && "error" in selectedAuthors) return jsonError(selectedAuthors.error, 400);
         const now = new Date();
         const entry = {
           id: crypto.randomUUID(),
@@ -1153,7 +1179,8 @@ Deno.serve(async (req) => {
           ...(photos?.success ? { images: photos.data.map((photo) => ({ ...photo, alt: photo.alt || null, caption: photo.caption || null })) } : {}),
           imageUrl: photos?.success ? photos.data[0]?.url || null : body.image_url || null,
           imageAlt: body.image_alt || null,
-          authorName: cleanText(body.author_name, 80),
+          authorIds: selectedAuthors ? selectedAuthors.ids.map((id) => new ObjectId(id)) : [],
+          authorName: selectedAuthors ? selectedAuthors.name : cleanText(body.author_name, 80),
           title: cleanText(body.title, 200),
           label: cleanLabel(body.label),
           imageCaption: cleanText(body.image_caption, 300),
@@ -1185,6 +1212,8 @@ Deno.serve(async (req) => {
         const body = await req.json();
         const photos = body.images === undefined ? null : photoSchema.safeParse(body.images);
         if (photos && !photos.success) return jsonError("Invalid photos: " + photos.error.message, 400);
+        const selectedAuthors = body.author_ids === undefined ? null : await resolveEntryAuthors(body.author_ids);
+        if (selectedAuthors && "error" in selectedAuthors) return jsonError(selectedAuthors.error, 400);
         const setFields: any = { updatedAt: new Date() };
         if (photos?.success) {
           setFields["entries.$.images"] = photos.data.map((photo) => ({ ...photo, alt: photo.alt || null, caption: photo.caption || null }));
@@ -1197,7 +1226,13 @@ Deno.serve(async (req) => {
         if (body.title !== undefined) setFields["entries.$.title"] = cleanText(body.title, 200);
         if (body.label !== undefined) setFields["entries.$.label"] = cleanLabel(body.label);
         if (body.image_caption !== undefined) setFields["entries.$.imageCaption"] = cleanText(body.image_caption, 300);
-        if (body.author_name !== undefined) setFields["entries.$.authorName"] = cleanText(body.author_name, 80);
+        if (selectedAuthors) {
+          setFields["entries.$.authorIds"] = selectedAuthors.ids.map((id) => new ObjectId(id));
+          setFields["entries.$.authorName"] = selectedAuthors.name;
+        } else if (body.author_name !== undefined) {
+          setFields["entries.$.authorIds"] = [];
+          setFields["entries.$.authorName"] = cleanText(body.author_name, 80);
+        }
         await db.collection("liveupdates").updateOne(
           { _id: new ObjectId(parentId), "entries.id": entryId },
           { $set: setFields }

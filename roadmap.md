@@ -5,3 +5,7 @@
 
 # Google News tracker
 - [x] Admin page showing where Google reports published live coverage appearing (dates only; verified with live data).
+
+# Live entry authors
+- [x] Let admins select one or more author profiles for each live timeline entry and show their byline publicly.
+- [x] Verified the picker, deployed save handler and public byline with real author profiles; all 48 regression tests passed and temporary test coverage was removed.
