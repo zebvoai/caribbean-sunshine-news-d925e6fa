@@ -1,3 +1,4 @@
+import type { LivePhoto } from "../../supabase/functions/_shared/livePhotos";
 /**
  * Frontend helper for calling the mongo-api edge function.
  * All database operations go through this module.
@@ -219,6 +220,7 @@ export interface MongoLiveUpdate {
 }
 
 export interface LiveBlogEntry {
+  images?: LivePhoto[];
   id: string;
   content: string;
   image_url: string | null;
@@ -542,6 +544,7 @@ export const mongoApi = {
   /** Add an entry to a live update */
   addLiveEntry(liveUpdateId: string, payload: {
     content: string;
+    images?: LivePhoto[];
     image_url?: string | null;
     image_alt?: string | null;
     author_name?: string | null;
@@ -564,6 +567,7 @@ export const mongoApi = {
   /** Update an entry */
   updateLiveEntry(liveUpdateId: string, entryId: string, payload: Partial<{
     content: string;
+    images: LivePhoto[];
     image_url: string | null;
     image_alt: string | null;
     is_pinned: boolean;

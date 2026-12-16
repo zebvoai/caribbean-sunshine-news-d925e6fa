@@ -1,3 +1,4 @@
+import { getLivePhotos, type LivePhoto } from "../../../supabase/functions/_shared/livePhotos";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { mongoApi, MongoLiveUpdate, CreateLiveUpdatePayload, LiveBlogEntry } from "@/lib/mongoApi";
@@ -47,25 +48,23 @@ const AdminLiveUpdatesPage = () => {
 
   // ─── Entry posting state ────────────────────────────────────────────
   const [entryContent, setEntryContent] = useState("");
-  const [entryImageUrl, setEntryImageUrl] = useState("");
-  const [entryImageAlt, setEntryImageAlt] = useState("");
+  const [entryPhotos, setEntryPhotos] = useState<(LivePhoto & { key: string })[]>([]);
+  const updatePhoto = (key: string, patch: Partial<LivePhoto>) => setEntryPhotos((photos) => photos.map((photo) => photo.key === key ? { ...photo, ...patch } : photo));
   const [entryTitle, setEntryTitle] = useState("");
   const [entryLabel, setEntryLabel] = useState<EntryLabel>("none");
-  const [entryImageCaption, setEntryImageCaption] = useState("");
   const [entryAuthor, setEntryAuthor] = useState("");
   const [postingEntry, setPostingEntry] = useState(false);
   // Remounts the entry editor after posting so its text box starts empty again
   const [entryEditorKey, setEntryEditorKey] = useState(0);
-  const [showImageUpload, setShowImageUpload] = useState(false);
   const [entries, setEntries] = useState<LiveBlogEntry[]>([]);
 
   const resetForm = () => {
     setTitle(""); setSlug(""); setExcerpt(""); setSummary("");
     setCoverUrl(""); setCoverAlt(""); setIsLive(true);
     setCoverCaption(""); setKeyPointsText(""); setAuthorsText("");
-    setEntryContent(""); setEntryImageUrl(""); setEntryImageAlt("");
-    setEntryTitle(""); setEntryLabel("none"); setEntryImageCaption(""); setEntryAuthor("");
-    setEntries([]); setShowImageUpload(false);
+    setEntryContent(""); setEntryPhotos([]);
+    setEntryTitle(""); setEntryLabel("none"); setEntryAuthor("");
+    setEntries([]);
   };
 
   // ─── Queries ────────────────────────────────────────────────────────
@@ -163,11 +162,9 @@ const AdminLiveUpdatesPage = () => {
     try {
       const result = await mongoApi.addLiveEntry(editId, {
         content: entryContent,
-        image_url: entryImageUrl || null,
-        image_alt: entryImageAlt || null,
+        images: entryPhotos.filter((photo) => photo.url).map(({ url, alt, caption }) => ({ url, alt, caption })),
         title: entryTitle.trim() || null,
         label: entryLabel === "none" ? null : entryLabel,
-        image_caption: entryImageUrl ? entryImageCaption.trim() || null : null,
         author_name: entryAuthor.trim() || null,
       });
       setEntries((prev) => [result.entry, ...prev]);
@@ -175,10 +172,9 @@ const AdminLiveUpdatesPage = () => {
       setEntryEditorKey((k) => k + 1);
       setEntryTitle("");
       setEntryLabel("none");
-      setEntryImageCaption("");
-      setEntryImageUrl("");
-      setEntryImageAlt("");
-      setShowImageUpload(false);
+     
+      setEntryPhotos([]);
+     
       toast.success("Entry posted!");
     } catch (e: any) {
       toast.error(e.message || "Failed to post entry");
@@ -341,35 +337,29 @@ const AdminLiveUpdatesPage = () => {
               </div>
               <RichTextEditor key={entryEditorKey} value={entryContent} onChange={setEntryContent} />
 
-              {showImageUpload ? (
-                <div className="space-y-2">
-                  <ImageUploader
-                    imageUrl={entryImageUrl}
-                    imageAlt={entryImageAlt}
-                    onImageUrlChange={setEntryImageUrl}
-                    onImageAltChange={setEntryImageAlt}
-                  />
-                  <div>
-                    <Label htmlFor="entry-image-caption" className="mb-1.5">Photo caption</Label>
-                    <Input id="entry-image-caption" value={entryImageCaption} onChange={(e) => setEntryImageCaption(e.target.value)} maxLength={300} placeholder="Shown under the photo" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => { setShowImageUpload(false); setEntryImageUrl(""); setEntryImageAlt(""); setEntryImageCaption(""); }}
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    Remove image
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowImageUpload(true)}
-                  className="text-sm text-primary hover:underline"
-                >
-                  + Add image to this entry
-                </button>
-              )}
+              <div className="space-y-4">
+                {entryPhotos.map((photo, index) => (
+                  <section key={photo.key} aria-label={`Photo ${index + 1}`} className="rounded-lg border border-border p-4 space-y-3">
+                    <h4 className="font-semibold">Photo {index + 1}</h4>
+                    <ImageUploader imageUrl={photo.url} imageAlt={photo.alt || ""}
+                      onImageUrlChange={(url) => updatePhoto(photo.key, { url })}
+                      onImageAltChange={(alt) => updatePhoto(photo.key, { alt })} />
+                    <div>
+                      <Label htmlFor={`caption-${photo.key}`}>Photo caption</Label>
+                      <Input id={`caption-${photo.key}`} value={photo.caption || ""} maxLength={300}
+                        onChange={(e) => updatePhoto(photo.key, { caption: e.target.value })} placeholder="Shown under this photo" />
+                    </div>
+                    <Button type="button" variant="ghost" disabled={postingEntry}
+                      onClick={() => setEntryPhotos((photos) => photos.filter((item) => item.key !== photo.key))}>
+                      Remove photo {index + 1}
+                    </Button>
+                  </section>
+                ))}
+                <Button type="button" variant="outline" disabled={postingEntry}
+                  onClick={() => setEntryPhotos((photos) => [...photos, { key: crypto.randomUUID(), url: "", alt: "", caption: "" }])}>
+                  {entryPhotos.length ? "Add another photo" : "Add photos to this update"}
+                </Button>
+              </div>
 
               <div>
                 <Label htmlFor="entry-author" className="mb-1.5">Reported by</Label>
@@ -453,16 +443,14 @@ const AdminLiveUpdatesPage = () => {
                         <p className="mb-2 font-heading text-base font-bold text-foreground">{entry.title}</p>
                       )}
 
-                      {entry.image_url && (
-                        <img
-                          src={entry.image_url}
-                          alt={entry.image_alt || ""}
-                          className="w-full max-h-64 object-cover rounded-lg mb-1"
-                        />
-                      )}
-                      {entry.image_url && (
-                        <p className="mb-3 text-xs text-muted-foreground">{entry.image_caption || ""}</p>
-                      )}
+                      <div className="grid grid-cols-2 gap-3 mb-3">
+                        {getLivePhotos(entry).map((photo, index) => (
+                          <figure key={`${photo.url}-${index}`}>
+                            <img src={photo.url} alt={photo.alt || ""} className="mx-auto max-h-48 max-w-full object-contain rounded-lg" />
+                            {photo.caption && <figcaption className="text-xs text-muted-foreground mt-1">{photo.caption}</figcaption>}
+                          </figure>
+                        ))}
+                      </div>
 
                       <div
                         className="prose prose-sm max-w-none text-foreground font-body"

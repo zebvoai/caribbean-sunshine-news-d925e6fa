@@ -1,3 +1,4 @@
+import { getLivePhotos } from "../../supabase/functions/_shared/livePhotos";
 import { Pin, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import type { LiveBlogEntry } from "@/lib/mongoApi";
@@ -17,6 +18,7 @@ const LABELS = {
 /** One update in the live timeline: optional badge, headline, text, photo with caption, and a share button. */
 const LiveEntryCard = ({ entry, onShare }: Props) => {
   const { title, body } = splitLiveEntry(entry);
+  const photos = getLivePhotos(entry);
   const label = entry.label ? LABELS[entry.label] : null;
 
   return (
@@ -51,14 +53,15 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
         />
       )}
 
-      {entry.image_url && (
-        <figure className="mt-4">
+      <div className={photos.length > 1 ? "mt-4 grid grid-cols-2 gap-3" : "mt-4"}>
+      {photos.map((photo, index) => (
+        <figure key={`${photo.url}-${index}`} className="min-w-0">
           <Dialog>
             <DialogTrigger asChild>
-              <button type="button" aria-label="Open photo preview" className="mx-auto block max-w-full rounded-lg cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+              <button type="button" aria-label={photos.length > 1 ? `Open photo preview ${index + 1}` : "Open photo preview"} className="mx-auto block max-w-full rounded-lg cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <img
-            src={getProxiedAssetUrl(entry.image_url)}
-            alt={entry.image_alt || ""}
+            src={getProxiedAssetUrl(photo.url)}
+            alt={photo.alt || ""}
             loading="lazy"
             decoding="async"
             className="mx-auto block h-auto max-h-[280px] sm:max-h-[320px] w-auto max-w-full rounded-lg object-contain"
@@ -71,20 +74,21 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
               <DialogTitle className="sr-only">Photo preview</DialogTitle>
               <DialogDescription className="sr-only">Full photo from this live update.</DialogDescription>
               <img
-                src={getProxiedAssetUrl(entry.image_url)}
-                alt={entry.image_alt || "Live update photo"}
+                src={getProxiedAssetUrl(photo.url)}
+                alt={photo.alt || "Live update photo"}
                 className="mx-auto block h-auto max-h-[75dvh] w-auto max-w-full object-contain"
                 referrerPolicy="no-referrer"
                 onError={(e) => { retryImageFallback(e.currentTarget); }}
               />
-              {entry.image_caption && <p className="max-h-[10dvh] overflow-y-auto text-center text-sm text-muted-foreground">{entry.image_caption}</p>}
+              {photo.caption && <p className="max-h-[10dvh] overflow-y-auto text-center text-sm text-muted-foreground">{photo.caption}</p>}
             </DialogContent>
           </Dialog>
-          {entry.image_caption && (
-            <figcaption className="mt-2 text-sm leading-snug text-muted-foreground">{entry.image_caption}</figcaption>
+          {photo.caption && (
+            <figcaption className="mt-2 text-sm leading-snug text-muted-foreground">{photo.caption}</figcaption>
           )}
         </figure>
-      )}
+      ))}
+      </div>
 
       {entry.author_name && (
         <p className="mt-4 text-xs text-muted-foreground">Reported by {entry.author_name}</p>

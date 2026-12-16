@@ -1,6 +1,4 @@
-# Article publication
-- [x] Prepare landscape cover from supplied video screenshots.
-- [x] Upload six unique videos and publish the PDF text with inline players.
-- [x] Verify the published article and video playback on desktop and mobile.
-- [x] Upgrade inline video controls and verify desktop and mobile playback.
-- [x] Reduce glare in the third cover photo and update the published article.
+# Multiple photos in live updates
+- [x] Add per-photo fields to the admin form and save multiple photos.
+- [x] Display galleries with compact full-photo previews and preserve old entries.
+- [x] Deploy and verify photo saving and desktop/mobile previews.

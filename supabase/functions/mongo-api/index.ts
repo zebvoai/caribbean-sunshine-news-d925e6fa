@@ -1,3 +1,5 @@
+import { z } from "npm:zod@3";
+import { getLivePhotos } from "../_shared/livePhotos.ts";
 import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
 
@@ -976,10 +978,17 @@ Deno.serve(async (req) => {
         : [];
     const cleanLabel = (v: unknown): string | null => (v === "breaking" || v === "developing" ? v : null);
 
+    const photoSchema = z.array(z.object({
+      url: z.string().url().refine((url) => /^https?:\/\//i.test(url), "Photo URL must use HTTP or HTTPS"),
+      alt: z.string().trim().max(500).nullable().optional(),
+      caption: z.string().trim().max(300).nullable().optional(),
+    }));
+
     // Helper to normalize a live-blog entry
     const normEntry = (e: any) => ({
       id: e.id || e._id?.toString() || crypto.randomUUID(),
       content: e.content || "",
+      images: getLivePhotos({ images: e.images, image_url: sanitizeImageUrl(e.image_url || e.imageUrl), image_alt: e.image_alt || e.imageAlt, image_caption: e.image_caption || e.imageCaption }),
       image_url: sanitizeImageUrl(e.image_url || e.imageUrl),
       image_alt: e.image_alt || e.imageAlt || null,
       author_name: e.author_name || e.authorName || null,
@@ -1135,11 +1144,14 @@ Deno.serve(async (req) => {
       // POST — add a new entry
       if (req.method === "POST") {
         const body = await req.json();
+        const photos = body.images === undefined ? null : photoSchema.safeParse(body.images);
+        if (photos && !photos.success) return jsonError("Invalid photos: " + photos.error.message, 400);
         const now = new Date();
         const entry = {
           id: crypto.randomUUID(),
           content: body.content || "",
-          imageUrl: body.image_url || null,
+          ...(photos?.success ? { images: photos.data.map((photo) => ({ ...photo, alt: photo.alt || null, caption: photo.caption || null })) } : {}),
+          imageUrl: photos?.success ? photos.data[0]?.url || null : body.image_url || null,
           imageAlt: body.image_alt || null,
           authorName: cleanText(body.author_name, 80),
           title: cleanText(body.title, 200),
@@ -1171,7 +1183,13 @@ Deno.serve(async (req) => {
         const entryId = url.searchParams.get("entry_id");
         if (!entryId) return jsonError("entry_id required", 400);
         const body = await req.json();
+        const photos = body.images === undefined ? null : photoSchema.safeParse(body.images);
+        if (photos && !photos.success) return jsonError("Invalid photos: " + photos.error.message, 400);
         const setFields: any = { updatedAt: new Date() };
+        if (photos?.success) {
+          setFields["entries.$.images"] = photos.data.map((photo) => ({ ...photo, alt: photo.alt || null, caption: photo.caption || null }));
+          setFields["entries.$.imageUrl"] = photos.data[0]?.url || null;
+        }
         if (body.content !== undefined) setFields["entries.$.content"] = body.content;
         if (body.image_url !== undefined) setFields["entries.$.imageUrl"] = body.image_url;
         if (body.image_alt !== undefined) setFields["entries.$.imageAlt"] = body.image_alt;
