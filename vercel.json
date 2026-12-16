@@ -76,6 +76,10 @@
       "destination": "https://xqzffikjyrdmbuptreyj.supabase.co/functions/v1/mongo-api"
     },
     {
+      "source": "/api/google-news-tracker",
+      "destination": "https://xqzffikjyrdmbuptreyj.supabase.co/functions/v1/google-news-tracker"
+    },
+    {
       "source": "/api/storage/:bucket/:path*",
       "destination": "https://xqzffikjyrdmbuptreyj.supabase.co/storage/v1/object/public/:bucket/:path*"
     },

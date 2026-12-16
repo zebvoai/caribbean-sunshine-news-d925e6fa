@@ -62,6 +62,7 @@ const AdminLiveUpdatesPage = A(() => import("./pages/admin/AdminLiveUpdatesPage"
 const AdminSchedulePage = A(() => import("./pages/admin/AdminSchedulePage"));
 const AdminTrashPage = A(() => import("./pages/admin/AdminTrashPage"));
 const AdminBackupPage = A(() => import("./pages/admin/AdminBackupPage"));
+const AdminGoogleNewsPage = A(() => import("./pages/admin/AdminGoogleNewsPage"));
 
 const queryClient = new QueryClient();
 
@@ -115,6 +116,7 @@ const App = () => {
               <Route path="schedule" element={<AdminSchedulePage />} />
               <Route path="trash" element={<AdminTrashPage />} />
               <Route path="backup" element={<AdminBackupPage />} />
+              <Route path="google-news" element={<AdminGoogleNewsPage />} />
             </Route>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="/:eventSlug" element={<EventRoute />} />

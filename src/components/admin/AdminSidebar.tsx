@@ -33,6 +33,7 @@ const contentNav = [
   { title: "Pages", url: "/admin/pages", icon: FileStack },
   { title: "Breaking News", url: "/admin/breaking", icon: Zap },
   { title: "Live Updates", url: "/admin/live", icon: Radio },
+  { title: "Google News", url: "/admin/google-news", icon: Newspaper },
   { title: "Tags", url: "/admin/tags", icon: Tags },
 ];
 
