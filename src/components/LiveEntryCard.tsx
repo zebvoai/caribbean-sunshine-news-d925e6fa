@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } 
 import type { LiveBlogEntry } from "@/lib/mongoApi";
 import { splitLiveEntry } from "@/lib/liveEntry";
 import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import InlineArticleBody from "@/components/InlineArticleBody";
 
 interface Props {
   entry: LiveBlogEntry;
@@ -43,13 +44,15 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
       )}
 
       {body.trim() && (
-        <div
+        <InlineArticleBody
+          html={body}
+          linkEntities={false}
+          showToc={false}
           className="prose max-w-none font-body text-foreground prose-p:leading-relaxed
             prose-headings:font-heading prose-headings:text-foreground
             prose-a:text-primary prose-a:underline prose-img:rounded-lg prose-img:mx-auto
             prose-blockquote:border-primary prose-blockquote:text-muted-foreground
             prose-li:marker:text-destructive"
-          dangerouslySetInnerHTML={{ __html: body }}
         />
       )}
 
