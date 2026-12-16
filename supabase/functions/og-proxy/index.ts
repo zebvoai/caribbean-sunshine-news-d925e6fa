@@ -90,6 +90,7 @@ function htmlToReadable(html: string): string {
 
 function buildHtml(m: {
   title: string;
+  socialTitle?: string;
   desc: string;
   image: string;
   url: string;
@@ -148,7 +149,7 @@ function buildHtml(m: {
 <link rel="canonical" href="${esc(m.url)}"/>
 <meta property="og:type" content="article"/>
 <meta property="og:site_name" content="${SITE_NAME}"/>
-<meta property="og:title" content="${esc(m.title)}"/>
+<meta property="og:title" content="${esc(m.socialTitle || m.headline || m.title)}"/>
 <meta property="og:description" content="${esc(m.desc)}"/>
 <meta property="og:image" content="${esc(m.image)}"/>
 <meta property="og:image:secure_url" content="${esc(m.image)}"/>
@@ -159,7 +160,7 @@ ${m.date ? `<meta property="article:published_time" content="${esc(m.date)}"/>` 
 ${m.author ? `<meta property="article:author" content="${esc(m.author)}"/>` : ""}
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:site" content="@Dominicanewsdm"/>
-<meta name="twitter:title" content="${esc(m.title)}"/>
+<meta name="twitter:title" content="${esc(m.socialTitle || m.headline || m.title)}"/>
 <meta name="twitter:description" content="${esc(m.desc)}"/>
 <meta name="twitter:image" content="${esc(m.image)}"/>
 <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>
@@ -329,6 +330,7 @@ Deno.serve(async (req) => {
     return new Response(
       buildHtml({
         title: `${title} | ${SITE_NAME}`,
+        socialTitle: String(doc.title || fullTitle),
         headline: String(doc.title || fullTitle),
         desc,
         image: ogImage,

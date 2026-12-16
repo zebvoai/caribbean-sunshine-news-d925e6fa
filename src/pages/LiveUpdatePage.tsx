@@ -14,6 +14,7 @@ import { splitLiveEntry } from "@/lib/liveEntry";
 import { buildSampleLiveUpdate, SAMPLE_LIVE_SLUG } from "@/lib/liveMock";
 import { isPreviewHost } from "@/lib/previewHost";
 import { useToast } from "@/hooks/use-toast";
+import { buildSeoTitle } from "@/lib/seoTitle";
 
 const POLL_INTERVAL = 30_000; // 30 seconds
 
@@ -177,7 +178,7 @@ const LiveUpdatePage = () => {
   const visiblePoints = showAllPoints ? keyPoints : keyPoints.slice(0, 2);
   const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
-  const pageTitle = `${update.title} | Dominica News`;
+  const pageTitle = buildSeoTitle(update.title);
   const pageDesc = (update.excerpt || `Live coverage: ${update.title}`).slice(0, 160);
   const canonical = `https://www.dominicanews.dm/live/${slug}`;
   const ogImage = update.cover_image_url || "https://www.dominicanews.dm/og-image.jpg";
@@ -217,13 +218,13 @@ const LiveUpdatePage = () => {
         <meta name="description" content={pageDesc} />
         <link rel="canonical" href={canonical} />
         {isSample && <meta name="robots" content="noindex, nofollow" />}
-        <meta property="og:title" content={pageTitle} />
+        <meta property="og:title" content={update.title} />
         <meta property="og:description" content={pageDesc} />
         <meta property="og:url" content={canonical} />
         <meta property="og:type" content="article" />
         <meta property="og:image" content={ogImage} />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={pageTitle} />
+        <meta name="twitter:title" content={update.title} />
         <meta name="twitter:description" content={pageDesc} />
         <meta name="twitter:image" content={ogImage} />
         {!isSample && <script type="application/ld+json">{JSON.stringify(liveLd)}</script>}

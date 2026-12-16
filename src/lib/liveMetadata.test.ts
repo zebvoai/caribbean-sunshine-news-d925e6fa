@@ -2,8 +2,17 @@ import { describe, it, expect, vi } from "vitest";
 import { liveMetadata } from "../../supabase/functions/og-proxy/liveMetadata";
 import handler from "../../api/og-meta";
 import config from "../../vercel.json";
+import { buildSeoTitle } from "./seoTitle";
 
 describe("live coverage share previews", () => {
+  it("preserves the full social headline independently of a shorter search title", () => {
+    const headline = "Dominica Live Election Update: Polling starts for 20 constituencies";
+    const m = liveMetadata({ slug: "election", title: headline, seo: { metaTitle: "Dominica election updates" } }, "https://www.dominicanews.dm");
+    expect(m.socialTitle).toBe(headline);
+    expect(m.title).toBe("Dominica election updates");
+    expect(buildSeoTitle(headline).length).toBeLessThanOrEqual(60);
+    expect(buildSeoTitle(headline)).not.toBe(m.socialTitle);
+  });
   it("uses the coverage title, summary, own URL and sized cover, not homepage metadata", () => {
     const m = liveMetadata({ slug: "election", title: "Election live", excerpt: "Polling has started", featuredImage: "https://example.com/storage/v1/object/public/article-images/cover.jpg" }, "https://www.dominicanews.dm");
     expect(m.headline).toBe("Election live");

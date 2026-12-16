@@ -20,7 +20,7 @@ export function liveMetadata(doc: Record<string, any>, siteUrl: string) {
       }
     } catch { /* retain the site image for invalid URLs */ }
   }
-  return { title, headline: String(doc.title || title), desc, image, url,
+  return { title, socialTitle: String(doc.title || title), headline: String(doc.title || title), desc, image, url,
     date: doc.publishedAt ? new Date(doc.publishedAt).toISOString() : undefined,
     modified: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : undefined,
     author: Array.isArray(doc.authors) ? doc.authors.join(", ") : undefined,

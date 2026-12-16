@@ -5,6 +5,7 @@
 - Year-based event pages (`/dominica-carnival-2026`, `/wcmf-2026`, `/miss-dominica-2026`) are matched by the `/:eventSlug` route in `App.tsx`, because React Router v6 can't match partial segments like `/wcmf-:year`.
 - The sitemap function pages through every published article (1,000 at a time) because the data API defaults to 50 results.
 - Page titles go through `buildSeoTitle` (src/lib/seoTitle.ts) and the matching `seoTitle` in og-proxy, so browser and crawler titles stay within 60 characters.
+- Article and live coverage social titles use the full headline independently of the shortened search title, so share previews are not pre-truncated.
 - `api/og-meta.ts` passes the og-proxy status through unchanged, and og-proxy/sitemap return 503 on backend errors so crawlers never index placeholder or empty pages.
 - Render inline article video HTML through ArticleVideoPlayer in InlineArticleBody, preserving sources, posters and captions without rewriting stored articles.
 - Ad-free paths are decided by `isAdFreePath` (src/lib/adsControl.ts) and mirrored in the inline loader in `index.html`; change both together so ads never load on a page the app treats as ad-free.
