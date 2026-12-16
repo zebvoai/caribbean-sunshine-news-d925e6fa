@@ -491,7 +491,9 @@ const AdminLiveUpdatesPage = () => {
                       )}
                       {entry.facebook_post && (
                         <p className="mt-2 text-xs text-muted-foreground" data-testid="facebook-status">
-                          {entry.facebook_post.status === "sending" && "Sending to Facebook…"}
+                          {entry.facebook_post.status === "sending" && (Date.now() - new Date(entry.created_at).getTime() < 3 * 60_000
+                            ? "Sending to Facebook…"
+                            : "Not confirmed. Check the Facebook page")}
                           {entry.facebook_post.status === "unconfirmed" && "Sent to Facebook; not confirmed yet"}
                           {entry.facebook_post.status === "posted" && (entry.facebook_post.url
                             ? <a href={entry.facebook_post.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Posted to Facebook</a>

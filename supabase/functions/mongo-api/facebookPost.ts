@@ -25,14 +25,17 @@ interface Entry {
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
+// An out-of-range entity is left as written rather than throwing and blocking the update.
+const codePoint = (n: number, fallback: string) => (n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : fallback);
+
 /** Readable plain text from stored entry HTML; embedded media blocks are left out. */
 export function htmlToText(html: string): string {
   return html
     .replace(/<(figure|script|style|iframe|video)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<\/(p|div|li|h[1-6]|blockquote)>|<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, "")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (m, n) => codePoint(Number(n), m))
+    .replace(/&#x([0-9a-f]+);/gi, (m, n) => codePoint(parseInt(n, 16), m))
     .replace(/&([a-z]+);/gi, (m, name) => ENTITIES[name.toLowerCase()] ?? m)
     .split("\n").map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
 }
@@ -55,7 +58,8 @@ export function buildFacebookPost(coverage: Coverage, entry: Entry) {
   const headline = entry.title?.trim() || "";
   let body = htmlToText(entry.content || "");
   // A leading heading that repeats the headline would otherwise show twice.
-  if (headline && body.startsWith(headline)) body = body.slice(headline.length).trim();
+  const [first, ...rest] = body.split("\n\n");
+  if (headline && first.trim() === headline) body = rest.join("\n\n");
   const prefix = entry.label === "breaking" ? "BREAKING: " : "";
   const link = `${SITE_URL}/live/${coverage.slug}#update-${entry.id}`;
   const parts = [
@@ -80,16 +84,20 @@ interface Deps {
 const failed = (error: string): FacebookPostResult => ({ status: "failed", url: null, error: error.slice(0, 200) });
 
 async function call(deps: Deps, path: string, init: RequestInit = {}) {
+  // A hung request must not outlive the worker and leave the entry marked as still sending.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 10_000);
   const res = await deps.fetch(`${GATEWAY_URL}${path}`, {
     ...init,
+    signal: abort.signal,
     headers: {
       Authorization: `Bearer ${deps.lovableKey}`,
       "X-Connection-Api-Key": deps.zernioKey!,
       "Content-Type": "application/json",
       ...(init.headers || {}),
     },
-  });
-  const text = await res.text();
+  }).catch((e) => { clearTimeout(timer); throw e; });
+  const text = await res.text().finally(() => clearTimeout(timer));
   let json: any = null;
   try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
   if (!res.ok) {
@@ -99,7 +107,7 @@ async function call(deps: Deps, path: string, init: RequestInit = {}) {
   return json;
 }
 
-async function publishOnce(deps: Deps, accountId: string, post: { content: string; mediaItems: unknown[] }, key: string): Promise<FacebookPostResult> {
+async function publishOnce(deps: Deps, accountId: string, post: { content: string; mediaItems: unknown[] }, key: string, attempts: number): Promise<FacebookPostResult> {
   const created = await call(deps, "/posts", {
     method: "POST",
     headers: { "Idempotency-Key": key },
@@ -113,9 +121,10 @@ async function publishOnce(deps: Deps, accountId: string, post: { content: strin
   const postId = created?.id;
   if (!postId) return failed("Zernio did not return a post");
   const sleep = deps.sleep || ((ms: number) => new Promise((r) => setTimeout(r, ms)));
-  for (let i = 0; i < (deps.pollAttempts ?? 15); i++) {
+  for (let i = 0; i < attempts; i++) {
     await sleep(3000);
-    const job = await call(deps, `/jobs/job_post_${postId}`);
+    // Once Zernio accepted the post, a failed status read must not be reported as a failed post.
+    const job = await call(deps, `/jobs/job_post_${postId}`).catch(() => null);
     if (job?.status === "failed") return failed(job.errors?.[0]?.message || "Facebook refused the post");
     if (job?.status === "succeeded") {
       const saved = await call(deps, `/posts/${postId}`).catch(() => null);
@@ -135,11 +144,12 @@ export async function publishEntryToFacebook(coverage: Coverage, entry: Entry, d
     if (!accountId) return failed("No Facebook Page is connected in Zernio");
     const post = buildFacebookPost(coverage, entry);
     const key = `live-entry-${entry.id}`;
-    const result = await publishOnce(deps, accountId, post, key);
+    const attempts = deps.pollAttempts ?? 10;
+    const result = await publishOnce(deps, accountId, post, key, attempts);
     // A photo Facebook rejects (too large, wrong format) must not stop the update itself.
     if (result.status === "failed" && post.mediaItems.length) {
       console.error(`Facebook post with photos failed for entry ${entry.id}: ${result.error}; retrying as text`);
-      return await publishOnce(deps, accountId, { content: post.content, mediaItems: [] }, `${key}-text`);
+      return await publishOnce(deps, accountId, { content: post.content, mediaItems: [] }, `${key}-text`, Math.min(attempts, 8));
     }
     return result;
   } catch (e) {

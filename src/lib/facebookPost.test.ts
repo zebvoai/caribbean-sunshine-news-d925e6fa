@@ -21,6 +21,26 @@ describe("Facebook post for a live update", () => {
   it("leaves embedded video blocks out of the text", () => {
     expect(htmlToText(entry.content)).not.toContain("Clip");
   });
+  it("keeps a first sentence that merely starts with the headline", () => {
+    const post = buildFacebookPost(coverage, { id: "a", title: "Polls close in Roseau", content: "<p>Polls close in Roseau at 5pm as counting begins.</p>" });
+    expect(post.content).toContain("Polls close in Roseau at 5pm as counting begins.");
+    const repeated = buildFacebookPost(coverage, { id: "a", title: "Polls close", content: "<h2>Polls close</h2><p>Counting begins.</p>" });
+    expect(repeated.content).toBe("Polls close\n\nCounting begins.\n\nFollow live updates: https://www.dominicanews.dm/live/election#update-a");
+  });
+  it("never throws on malformed text, so the update still saves", () => {
+    expect(() => shouldPostToFacebook(coverage, { id: "a", content: "<p>x &#1114112; &#x110000;</p>" })).not.toThrow();
+  });
+  it("does not report a failure when only the status check fails after Zernio accepted the post", async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+      if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
+      return json({ error: { message: "not found" } }, 404);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await publishEntryToFacebook(coverage, entry, deps(fetch));
+    expect(result.status).toBe("unconfirmed");
+    expect(fetch.mock.calls.filter(([u, i]) => u.endsWith("/posts") && i?.method === "POST")).toHaveLength(1);
+  });
   it("is only sent for published coverage", () => {
     expect(shouldPostToFacebook(coverage, entry)).toBe(true);
     expect(shouldPostToFacebook({ slug: "election", status: "draft" }, entry)).toBe(false);
