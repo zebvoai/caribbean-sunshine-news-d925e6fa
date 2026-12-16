@@ -16,3 +16,4 @@
 - The live og-proxy branch emits LiveBlogPosting with stored coverage timestamps and timestamped BlogPosting entries; omit coverageEndTime while active so crawlers receive the real live status.
 
 - Live entry galleries use `images` with per-photo url, alt and caption; normalize via `_shared/livePhotos.ts` with legacy single-photo fallback so older updates remain visible.
+- News sitemaps include published articles and live coverage within 48 hours of original publication, paginate all articles, split at 1,000 entries, and return 503 on read failures; never fabricate lastmod dates or refresh publication dates for new live entries.
