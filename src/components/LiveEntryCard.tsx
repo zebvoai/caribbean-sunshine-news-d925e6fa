@@ -1,4 +1,5 @@
 import { Pin, Share2 } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import type { LiveBlogEntry } from "@/lib/mongoApi";
 import { splitLiveEntry } from "@/lib/liveEntry";
 import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
@@ -52,15 +53,33 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
 
       {entry.image_url && (
         <figure className="mt-4">
+          <Dialog>
+            <DialogTrigger asChild>
+              <button type="button" aria-label="Open photo preview" className="mx-auto block max-w-full rounded-lg cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <img
             src={getProxiedAssetUrl(entry.image_url)}
             alt={entry.image_alt || ""}
             loading="lazy"
             decoding="async"
-            className="mx-auto block h-auto max-h-[85vh] w-auto max-w-full rounded-lg object-contain"
+            className="mx-auto block h-auto max-h-[280px] sm:max-h-[320px] w-auto max-w-full rounded-lg object-contain"
             referrerPolicy="no-referrer"
             onError={(e) => { if (!retryImageFallback(e.currentTarget)) e.currentTarget.style.display = "none"; }}
           />
+              </button>
+            </DialogTrigger>
+            <DialogContent className="w-[94vw] max-w-5xl max-h-[94dvh] gap-2 rounded-lg p-4 pt-10">
+              <DialogTitle className="sr-only">Photo preview</DialogTitle>
+              <DialogDescription className="sr-only">Full photo from this live update.</DialogDescription>
+              <img
+                src={getProxiedAssetUrl(entry.image_url)}
+                alt={entry.image_alt || "Live update photo"}
+                className="mx-auto block h-auto max-h-[75dvh] w-auto max-w-full object-contain"
+                referrerPolicy="no-referrer"
+                onError={(e) => { retryImageFallback(e.currentTarget); }}
+              />
+              {entry.image_caption && <p className="max-h-[10dvh] overflow-y-auto text-center text-sm text-muted-foreground">{entry.image_caption}</p>}
+            </DialogContent>
+          </Dialog>
           {entry.image_caption && (
             <figcaption className="mt-2 text-sm leading-snug text-muted-foreground">{entry.image_caption}</figcaption>
           )}
