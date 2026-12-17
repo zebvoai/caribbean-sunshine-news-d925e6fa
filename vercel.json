@@ -46,6 +46,11 @@
       "permanent": true
     },
     {
+      "source": "/news/dominica-swearing-in-ceremony-pm-roosevelt-skerrit",
+      "destination": "/news/dominica-swearing-in-ceremony-of-pm-roosevelt-skerrit",
+      "permanent": true
+    },
+    {
       "source": "/",
       "has": [
         {
