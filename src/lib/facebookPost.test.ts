@@ -21,6 +21,22 @@ describe("Facebook post for a live update", () => {
   it("leaves embedded video blocks out of the text", () => {
     expect(htmlToText(entry.content)).not.toContain("Clip");
   });
+  it("sends the full update beyond 700 characters without cutting off polling-station results", async () => {
+    const paragraphs = Array.from({ length: 40 }, (_, i) => `Polling station ${i + 1}: Candidate A received 126 votes; Candidate B received 70 votes.`);
+    paragraphs.push("Convent Prep: final polling-station results included.");
+    const longEntry = { ...entry, content: paragraphs.map((p) => `<p>${p}</p>`).join("") };
+    const expected = `BREAKING: Polls close in Roseau\n\n${paragraphs.join("\n\n")}\n\nFollow live updates: https://www.dominicanews.dm/live/election#update-abc`;
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+      if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
+      if (url.includes("/jobs/job_post_p1")) return json({ status: "succeeded" });
+      return json({ platforms: [{ platformPostUrl: "https://facebook.com/1" }] });
+    });
+    expect(buildFacebookPost(coverage, longEntry).content).toBe(expected);
+    expect((await publishEntryToFacebook(coverage, longEntry, deps(fetch))).status).toBe("posted");
+    const create = fetch.mock.calls.filter(([u, i]) => u.endsWith("/posts") && i?.method === "POST");
+    expect(JSON.parse(create[0][1]!.body as string).content).toBe(expected);
+  });
   it("keeps a first sentence that merely starts with the headline", () => {
     const post = buildFacebookPost(coverage, { id: "a", title: "Polls close in Roseau", content: "<p>Polls close in Roseau at 5pm as counting begins.</p>" });
     expect(post.content).toContain("Polls close in Roseau at 5pm as counting begins.");

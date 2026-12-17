@@ -4,7 +4,6 @@ import { getLivePhotos, type LivePhoto } from "../_shared/livePhotos.ts";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_zernio/v2";
 const SITE_URL = "https://www.dominicanews.dm";
-const TEXT_LIMIT = 700;
 const MAX_PHOTOS = 10;
 
 export interface FacebookPostResult {
@@ -40,13 +39,6 @@ export function htmlToText(html: string): string {
     .split("\n").map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
 }
 
-function shorten(text: string, limit: number): string {
-  if (text.length <= limit) return text;
-  const cut = text.slice(0, limit);
-  const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > limit * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
-}
-
 /** Only updates on published coverage go to Facebook; drafts and scheduled coverage never do. */
 export function shouldPostToFacebook(coverage: Coverage | null | undefined, entry: Entry): boolean {
   if (!coverage?.slug) return false;
@@ -64,7 +56,7 @@ export function buildFacebookPost(coverage: Coverage, entry: Entry) {
   const link = `${SITE_URL}/live/${coverage.slug}#update-${entry.id}`;
   const parts = [
     headline ? `${prefix}${headline}` : "",
-    body ? `${headline ? "" : prefix}${shorten(body, TEXT_LIMIT)}` : "",
+    body ? `${headline ? "" : prefix}${body}` : "",
     `Follow live updates: ${link}`,
   ].filter(Boolean);
   const mediaItems = getLivePhotos({ images: entry.images, image_url: entry.imageUrl })
