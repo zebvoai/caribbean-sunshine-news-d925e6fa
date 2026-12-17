@@ -74,8 +74,8 @@ const Toggle = ({
     >
       <span
         className={cn(
-          "absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform",
-          checked ? "translate-x-5" : "translate-x-1"
+          "absolute left-0 top-1 w-4 h-4 bg-white rounded-full shadow transition-transform",
+          checked ? "translate-x-6" : "translate-x-1"
         )}
       />
     </button>

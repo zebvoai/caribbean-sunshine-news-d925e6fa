@@ -76,7 +76,7 @@ const Toggle = ({ checked, onChange, label, icon: Icon, colorClass = "bg-primary
       onClick={() => onChange(!checked)}
       className={cn("relative w-10 h-6 rounded-full transition-colors", checked ? colorClass : "bg-muted")}
     >
-      <span className={cn("absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform", checked ? "translate-x-5" : "translate-x-1")} />
+      <span className={cn("absolute left-0 top-1 w-4 h-4 bg-white rounded-full shadow transition-transform", checked ? "translate-x-5" : "translate-x-1")} />
     </button>
   </label>
 );
