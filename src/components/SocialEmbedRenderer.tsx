@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import YouTubeArticlePlayer from "./YouTubeArticlePlayer";
 
 interface SocialEmbedProps {
   platform: string;
@@ -181,17 +182,7 @@ const UrlEmbed = ({ platform, url }: { platform: string; url: string }) => {
   if (platform === "youtube" || url.includes("youtube.com") || url.includes("youtu.be")) {
     const videoId = getYouTubeId(url);
     if (videoId) {
-      return (
-        <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
-          <iframe
-            src={`https://www.youtube.com/embed/${videoId}`}
-            title="YouTube video"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            className="absolute inset-0 w-full h-full rounded-lg"
-          />
-        </div>
-      );
+      return <YouTubeArticlePlayer key={videoId} videoId={videoId} />;
     }
   }
 
@@ -410,6 +401,11 @@ const SocialEmbedRenderer = ({ platform, embed_url, embed_code }: SocialEmbedPro
       cancelled = true;
     };
   }, [platform, embed_url]);
+
+  // Give URL and pasted-iframe YouTube embeds the same article player.
+  const youtubeSource = embed_code?.match(/<iframe\b[^>]*\bsrc=["']([^"']+)["']/i)?.[1];
+  const youtubeId = getYouTubeId(youtubeSource || "") || getYouTubeId(resolvedUrl || "");
+  if (youtubeId) return <YouTubeArticlePlayer key={youtubeId} videoId={youtubeId} />;
 
   // Prefer embed_code (raw HTML) when available
   if (embed_code && embed_code.trim()) {
