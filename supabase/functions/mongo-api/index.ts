@@ -3,6 +3,7 @@ import { getLivePhotos } from "../_shared/livePhotos.ts";
 import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
 import { confirmArticleShare, publishEntryToFacebook, shareArticleToFacebook, shouldPostToFacebook } from "../_shared/facebookPost.ts";
+import { resolveSlugConflict } from "./slugConflict.ts";
 
 const facebookDeps = () => ({
   fetch,
@@ -475,6 +476,8 @@ Deno.serve(async (req) => {
             try { return new ObjectId(cid); } catch { return null; }
           }).filter(Boolean);
         }
+        const slugCheck = await resolveSlugConflict(db.collection("articles"), update.slug, id);
+        if (!slugCheck.ok) return jsonError(slugCheck.message, 409);
         const before = await db.collection("articles").findOne(
           { _id: new ObjectId(id) },
           { projection: { status: 1 } }
@@ -546,6 +549,8 @@ Deno.serve(async (req) => {
           }).filter(Boolean);
         }
 
+        const slugCheck = await resolveSlugConflict(db.collection("articles"), doc.slug);
+        if (!slugCheck.ok) return jsonError(slugCheck.message, 409);
         const result = await db.collection("articles").insertOne(doc);
         if (doc.status === "published") shareOnFacebook(result.insertedId);
         try {
