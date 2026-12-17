@@ -45,7 +45,7 @@ const AdminArticlesPage = () => {
   const loadArticles = async () => {
     setLoading(true);
     try {
-      const data = await mongoApi.getArticles({ limit: 100 });
+      const data = await mongoApi.getAdminArticles(100);
       setArticles(data);
     } catch {
       toast.error("Failed to load articles");

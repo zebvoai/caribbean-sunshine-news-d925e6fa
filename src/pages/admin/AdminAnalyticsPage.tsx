@@ -34,7 +34,7 @@ const COLORS = [
 const AdminAnalyticsPage = () => {
   const { data: articles = [], isLoading } = useQuery({
     queryKey: ["analytics-articles"],
-    queryFn: () => mongoApi.getArticles({ limit: 500 }),
+    queryFn: () => mongoApi.getAdminArticles(500),
   });
 
   const { data: categories = [] } = useQuery({

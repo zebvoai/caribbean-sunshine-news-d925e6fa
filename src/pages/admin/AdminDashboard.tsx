@@ -14,7 +14,7 @@ const AdminDashboard = () => {
 
   const { data: allArticles = [] } = useQuery({
     queryKey: ["dashboard-all-articles"],
-    queryFn: () => mongoApi.getArticles({ limit: 500 }),
+    queryFn: () => mongoApi.getAdminArticles(500),
     staleTime: 60 * 1000,
   });
 

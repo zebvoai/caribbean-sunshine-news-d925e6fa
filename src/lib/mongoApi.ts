@@ -289,6 +289,20 @@ export interface CreateArticlePayload {
 // ─── API methods ─────────────────────────────────────────────────────────────
 
 export const mongoApi = {
+  /**
+   * Articles for admin screens. Drafts and scheduled articles have no
+   * publication date, so they sort after every published article and fall
+   * off a single capped list; fetch each status on its own instead.
+   */
+  async getAdminArticles(publishedLimit = 100): Promise<MongoArticle[]> {
+    const [published, scheduled, drafts] = await Promise.all([
+      mongoApi.getArticles({ status: "published", limit: publishedLimit }),
+      mongoApi.getArticles({ status: "scheduled", limit: 1000 }),
+      mongoApi.getArticles({ status: "draft", limit: 1000 }),
+    ]);
+    return [...published, ...scheduled, ...drafts];
+  },
+
   /** List articles with optional filters */
   getArticles(params: {
     status?: string;
