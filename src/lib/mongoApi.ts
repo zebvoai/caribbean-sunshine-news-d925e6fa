@@ -81,6 +81,8 @@ async function del<T>(params: Record<string, string>): Promise<T> {
 
 // ─── Article types ────────────────────────────────────────────────────────────
 
+export interface FacebookPostStatus { status: "sending" | "posted" | "unconfirmed" | "failed"; url: string | null; error: string | null }
+
 export interface MongoArticle {
   id: string;
   title: string;
@@ -102,6 +104,7 @@ export interface MongoArticle {
   author_id: string | null;
   created_at: string | null;
   updated_at: string | null;
+  facebook_post?: FacebookPostStatus | null;
   // Full article only:
   body?: string;
   tags?: string[];
@@ -237,7 +240,7 @@ export interface LiveBlogEntry {
   /** Optional caption shown under the entry image. */
   image_caption?: string | null;
   /** Outcome of the automatic Facebook Page post for this entry; null when none was sent. */
-  facebook_post?: { status: "sending" | "posted" | "unconfirmed" | "failed"; url: string | null; error: string | null } | null;
+  facebook_post?: FacebookPostStatus | null;
 }
 
 export interface CreateLiveUpdatePayload {
@@ -343,6 +346,11 @@ export const mongoApi = {
   /** Delete an article by id */
   deleteArticle(id: string): Promise<{ success: boolean }> {
     return del<{ success: boolean }>({ resource: "articles", id });
+  },
+
+  /** Share a recently published article that is not on Facebook yet */
+  shareArticleOnFacebook(id: string): Promise<{ facebook_post: FacebookPostStatus }> {
+    return post<{ facebook_post: FacebookPostStatus }>({ resource: "articles/share-facebook", id }, {});
   },
 
   /** Increment view count for an article */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildFacebookPost, htmlToText, publishEntryToFacebook, shouldPostToFacebook } from "../../supabase/functions/mongo-api/facebookPost";
+import { buildArticlePost, confirmArticleShare, buildFacebookPost, htmlToText, publishEntryToFacebook, shareArticleToFacebook, shouldPostToFacebook, shouldShareArticle } from "../../supabase/functions/_shared/facebookPost";
 
 const coverage = { slug: "election", status: "published" };
 const entry = {
@@ -94,5 +94,85 @@ describe("Facebook post for a live update", () => {
     const fetch = vi.fn(async () => json({ error: { message: "Account needs reconnection" } }, 401));
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await publishEntryToFacebook(coverage, entry, deps(fetch))).toEqual({ status: "failed", url: null, error: "Account needs reconnection" });
+  });
+});
+
+describe("Facebook share for a published article", () => {
+  const now = new Date("2026-12-17T19:00:00Z");
+  const article = {
+    _id: "a1", slug: "dlp-wins", title: "DLP wins 16 seats", excerpt: "Labour takes 16 of 21 seats.",
+    status: "published", publishedAt: new Date("2026-12-17T11:00:00Z"),
+  };
+  const okFetch = () => vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+    if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
+    if (url.includes("/jobs/job_post_p1")) return json({ status: "succeeded" });
+    return json({ platforms: [{ platformPostUrl: "https://facebook.com/1" }] });
+  });
+  // Minimal stand-in for the articles collection, applying the claim filter like the database does.
+  const collection = (doc: any) => ({
+    doc,
+    async findOne() { return this.doc ? { ...this.doc } : null; },
+    async updateOne(filter: any, update: any) {
+      const matches = Object.entries(filter).every(([k, v]) => {
+        if (k === "_id") return true;
+        if (k === "facebook") return this.doc.facebook == null;
+        const actual = k.split(".").reduce((o: any, part) => o?.[part], this.doc) ?? null;
+        return String(actual) === String(v);
+      });
+      if (!matches) return { modifiedCount: 0 };
+      Object.assign(this.doc, update.$set);
+      return { modifiedCount: 1 };
+    },
+  });
+
+  it("links to the article with no attached photo, so Facebook shows the featured-image preview", () => {
+    expect(buildArticlePost(article)).toEqual({
+      content: "DLP wins 16 seats\n\nLabour takes 16 of 21 seats.\n\nRead more: https://www.dominicanews.dm/news/dlp-wins",
+      mediaItems: [],
+    });
+    expect(buildArticlePost({ ...article, isBreaking: true }).content.startsWith("BREAKING: DLP wins 16 seats")).toBe(true);
+  });
+  it("shares only published, visible, recent articles that are not on Facebook yet", () => {
+    expect(shouldShareArticle(article, now)).toBe(true);
+    expect(shouldShareArticle({ ...article, status: "draft" }, now)).toBe(false);
+    expect(shouldShareArticle({ ...article, status: "scheduled" }, now)).toBe(false);
+    expect(shouldShareArticle({ ...article, deletedAt: now }, now)).toBe(false);
+    expect(shouldShareArticle({ ...article, publishedAt: new Date("2026-12-10T11:00:00Z") }, now)).toBe(false);
+    expect(shouldShareArticle({ ...article, facebook: { status: "posted" } }, now)).toBe(false);
+    expect(shouldShareArticle({ ...article, facebook: { status: "unconfirmed" } }, now)).toBe(false);
+    expect(shouldShareArticle({ ...article, facebook: { status: "sending", at: now } }, now)).toBe(false);
+    expect(shouldShareArticle({ ...article, facebook: { status: "failed" } }, now)).toBe(true);
+  });
+  it("posts once and records the result; a second attempt posts nothing", async () => {
+    const fetch = okFetch();
+    const articles = collection({ ...article });
+    const first = await shareArticleToFacebook(articles, "a1", deps(fetch), now);
+    expect(first).toEqual({ status: "posted", url: "https://facebook.com/1", error: null });
+    expect(articles.doc.facebook.status).toBe("posted");
+    expect(await shareArticleToFacebook(articles, "a1", deps(fetch), now)).toBeNull();
+    const creates = fetch.mock.calls.filter(([u, i]) => u.endsWith("/posts") && i?.method === "POST");
+    expect(creates).toHaveLength(1);
+    expect((creates[0][1]!.headers as any)["Idempotency-Key"]).toBe("article-a1");
+    expect(JSON.parse(creates[0][1]!.body as string).mediaItems).toBeUndefined();
+  });
+  it("marks an unconfirmed share as posted once Facebook lists it, without posting again", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => json({ data: [
+      { content: "Other\n\nRead more: https://www.dominicanews.dm/news/dlp-wins-again", platforms: [{ status: "published", platformPostUrl: "https://facebook.com/other" }] },
+      { content: "DLP wins\n\nRead more: https://www.dominicanews.dm/news/dlp-wins", platforms: [{ status: "published", platformPostUrl: "https://facebook.com/9" }] },
+    ] }));
+    const articles = collection({ ...article, facebook: { status: "unconfirmed", at: null } });
+    expect(await confirmArticleShare(articles, "a1", deps(fetch))).toEqual({ status: "posted", url: "https://facebook.com/9", error: null });
+    expect(articles.doc.facebook.url).toBe("https://facebook.com/9");
+    expect(fetch.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+  });
+  it("does not post when another run claimed the article first", async () => {
+    const fetch = okFetch();
+    const articles = collection({ ...article });
+    const read = articles.findOne.bind(articles);
+    // Another run marks the article between this run's read and its claim.
+    articles.findOne = async () => { const seen = await read(); articles.doc.facebook = { status: "sending", at: now }; return seen; };
+    expect(await shareArticleToFacebook(articles, "a1", deps(fetch), now)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

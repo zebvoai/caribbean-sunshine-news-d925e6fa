@@ -2,7 +2,13 @@ import { z } from "npm:zod@3";
 import { getLivePhotos } from "../_shared/livePhotos.ts";
 import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
-import { publishEntryToFacebook, shouldPostToFacebook } from "./facebookPost.ts";
+import { confirmArticleShare, publishEntryToFacebook, shareArticleToFacebook, shouldPostToFacebook } from "../_shared/facebookPost.ts";
+
+const facebookDeps = () => ({
+  fetch,
+  lovableKey: Deno.env.get("LOVABLE_API_KEY"),
+  zernioKey: Deno.env.get("UDC_ZERNIO_API_KEY"),
+});
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -152,6 +158,7 @@ const normalizeArticle = (doc: any, full = false) => {
     tags: doc.tags || [],
     created_at: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updated_at: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
+    facebook_post: doc.facebook?.status ? { status: doc.facebook.status, url: doc.facebook.url || null, error: doc.facebook.error || null } : null,
   };
 
   base.authors = doc._author
@@ -390,7 +397,24 @@ Deno.serve(async (req) => {
       })));
     }
 
+    // Shares a recently published article that is not on Facebook yet, or confirms an unconfirmed share; it can never post one twice.
+    if (resource === "articles/share-facebook" && req.method === "POST") {
+      const id = url.searchParams.get("id");
+      if (!id || !ObjectId.isValid(id)) return jsonError("id required", 400);
+      const result = await shareArticleToFacebook(db.collection("articles"), new ObjectId(id), { ...facebookDeps(), pollAttempts: 10 })
+        ?? await confirmArticleShare(db.collection("articles"), new ObjectId(id), facebookDeps());
+      if (!result) return jsonError("This article is already on Facebook, is not published, or is older than three days", 409);
+      return jsonResponse({ facebook_post: { status: result.status, url: result.url, error: result.error } });
+    }
+
     if (resource === "articles") {
+      // Runs after the response so a slow or failing Facebook post never delays or blocks saving.
+      const shareOnFacebook = (_id: ObjectId) => {
+        const task = shareArticleToFacebook(db.collection("articles"), _id, facebookDeps())
+          .catch((e) => console.error("Facebook article share failed:", e));
+        (globalThis as any).EdgeRuntime?.waitUntil?.(task);
+      };
+
       // DELETE (soft-delete: move to trash)
       if (req.method === "DELETE") {
         const id = url.searchParams.get("id");
@@ -451,10 +475,16 @@ Deno.serve(async (req) => {
             try { return new ObjectId(cid); } catch { return null; }
           }).filter(Boolean);
         }
+        const before = await db.collection("articles").findOne(
+          { _id: new ObjectId(id) },
+          { projection: { status: 1 } }
+        );
         await db.collection("articles").updateOne(
           { _id: new ObjectId(id) },
           { $set: update }
         );
+        // Only the moment an article becomes published shares it; later edits never do.
+        if (before && before.status !== "published" && update.status === "published") shareOnFacebook(new ObjectId(id));
         try {
           const saved = await db.collection("articles").findOne(
             { _id: new ObjectId(id) },
@@ -517,6 +547,7 @@ Deno.serve(async (req) => {
         }
 
         const result = await db.collection("articles").insertOne(doc);
+        if (doc.status === "published") shareOnFacebook(result.insertedId);
         try {
           if (doc.status === "published" && doc.slug) await pingIndexNow([doc.slug]);
         } catch (e) { console.error("IndexNow ping failed", e); }
@@ -1202,11 +1233,7 @@ Deno.serve(async (req) => {
         );
         if (toFacebook) {
           // Runs after the response so a slow or failing Facebook post never delays or blocks the update.
-          const task = publishEntryToFacebook(coverage, entry, {
-            fetch,
-            lovableKey: Deno.env.get("LOVABLE_API_KEY"),
-            zernioKey: Deno.env.get("UDC_ZERNIO_API_KEY"),
-          }).then((result) => db.collection("liveupdates").updateOne(
+          const task = publishEntryToFacebook(coverage, entry, facebookDeps()).then((result) => db.collection("liveupdates").updateOne(
             { _id: new ObjectId(parentId), "entries.id": entry.id },
             { $set: { "entries.$.facebook": { ...result, at: new Date() } } }
           )).catch((e) => console.error("Facebook post bookkeeping failed:", e));

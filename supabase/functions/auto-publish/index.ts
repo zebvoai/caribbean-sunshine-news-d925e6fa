@@ -1,5 +1,6 @@
 import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
+import { shareArticleToFacebook } from "../_shared/facebookPost.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -39,6 +40,18 @@ Deno.serve(async (req) => {
 
     if (result.modifiedCount > 0) {
       await pingIndexNow(due.map((d: any) => d.slug));
+    }
+
+    // Newly published articles go to Facebook after the response; a failure there never blocks publishing.
+    if (due.length) {
+      const deps = { fetch, lovableKey: Deno.env.get("LOVABLE_API_KEY"), zernioKey: Deno.env.get("UDC_ZERNIO_API_KEY") };
+      const task = (async () => {
+        for (const d of due) {
+          await shareArticleToFacebook(db.collection("articles"), d._id, deps)
+            .catch((e) => console.error("Facebook article share failed:", e));
+        }
+      })();
+      (globalThis as any).EdgeRuntime?.waitUntil?.(task);
     }
 
     return new Response(

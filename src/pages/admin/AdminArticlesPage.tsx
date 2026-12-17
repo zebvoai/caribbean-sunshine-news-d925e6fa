@@ -26,6 +26,22 @@ const AdminArticlesPage = () => {
   const [activeTab, setActiveTab] = useState<StatusTab>("published");
   const [deleteTarget, setDeleteTarget] = useState<MongoArticle | null>(null);
 
+  const [sharingId, setSharingId] = useState<string | null>(null);
+
+  const retryFacebook = async (article: MongoArticle) => {
+    setSharingId(article.id);
+    try {
+      const { facebook_post } = await mongoApi.shareArticleOnFacebook(article.id);
+      setArticles((prev) => prev.map((a) => (a.id === article.id ? { ...a, facebook_post } : a)));
+      if (facebook_post.status === "failed") toast.error(facebook_post.error || "Facebook post failed");
+      else toast.success("Shared on Facebook");
+    } catch (e) {
+      toast.error(article.facebook_post?.status === "unconfirmed" ? "Facebook hasn't confirmed it yet" : e instanceof Error ? e.message : "Could not share on Facebook");
+    } finally {
+      setSharingId(null);
+    }
+  };
+
   const loadArticles = async () => {
     setLoading(true);
     try {
@@ -204,6 +220,41 @@ const AdminArticlesPage = () => {
                   <p className="text-[13px] text-muted-foreground/70 font-body line-clamp-2 leading-relaxed">
                     {article.excerpt}
                   </p>
+                  {article.facebook_post && article.publication_status === "published" && (
+                    <p className="mt-2 text-xs text-muted-foreground font-body" data-testid="article-facebook-status">
+                      {article.facebook_post.status === "sending" && "Sending to Facebook…"}
+                      {article.facebook_post.status === "unconfirmed" && (
+                        <>
+                          Sent to Facebook; not confirmed yet{" "}
+                          <button
+                            type="button"
+                            disabled={sharingId === article.id}
+                            onClick={() => retryFacebook(article)}
+                            className="text-primary underline disabled:opacity-50"
+                          >
+                            {sharingId === article.id ? "Checking…" : "Check"}
+                          </button>
+                        </>
+                      )}
+                      {article.facebook_post.status === "posted" && (article.facebook_post.url
+                        ? <a href={article.facebook_post.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Shared on Facebook</a>
+                        : "Shared on Facebook")}
+                      {article.facebook_post.status === "failed" && (
+                        <>
+                          <span className="text-destructive">Facebook share failed{article.facebook_post.error ? `: ${article.facebook_post.error}` : ""}</span>
+                          {" "}
+                          <button
+                            type="button"
+                            disabled={sharingId === article.id}
+                            onClick={() => retryFacebook(article)}
+                            className="text-primary underline disabled:opacity-50"
+                          >
+                            {sharingId === article.id ? "Trying…" : "Try again"}
+                          </button>
+                        </>
+                      )}
+                    </p>
+                  )}
                 </div>
 
                 {/* Actions */}
