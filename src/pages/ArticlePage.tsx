@@ -600,6 +600,20 @@ const ArticlePage = () => {
           imageAltFallback={`${article.title} — ${categoryName} news from Dominica News`}
         />
 
+        {/* ── Social Embeds (directly after the last paragraph) ───────────────────────────────────────────────── */}
+        {article.social_embeds && article.social_embeds.length > 0 && (
+          <section className="mt-6 space-y-4" data-testid="article-embeds">
+            {article.social_embeds.map((embed, idx) => (
+              <SocialEmbedRenderer
+                key={idx}
+                platform={embed.platform}
+                embed_url={embed.embed_url}
+                embed_code={embed.embed_code}
+              />
+            ))}
+          </section>
+        )}
+
         {/* ── In-body category hub link (SEO: descriptive anchor to category) ── */}
         <aside className="my-10 rounded-2xl border-l-4 border-primary/40 bg-muted/30 p-5 not-prose">
           <p className="text-[13.5px] text-foreground/85 font-body leading-relaxed">
@@ -613,23 +627,6 @@ const ArticlePage = () => {
             from Dominica News.
           </p>
         </aside>
-
-        {/* ── Social Embeds ───────────────────────────────────────────────── */}
-        {article.social_embeds && article.social_embeds.length > 0 && (
-          <section className="mb-10 space-y-4">
-            <h3 className="font-heading font-bold text-lg text-foreground border-b border-border pb-2">
-              Related Content
-            </h3>
-            {article.social_embeds.map((embed, idx) => (
-              <SocialEmbedRenderer
-                key={idx}
-                platform={embed.platform}
-                embed_url={embed.embed_url}
-                embed_code={embed.embed_code}
-              />
-            ))}
-          </section>
-        )}
 
         {/* ── About the Author ────────────────────────────────────────────── */}
         {article.authors && (
