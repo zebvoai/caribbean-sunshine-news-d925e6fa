@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, Node, mergeAttributes } from "@tiptap/react";
+import { encodeEmbedCode } from "@/lib/embedCode";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
@@ -31,6 +32,34 @@ const PLATFORMS = [
   { value: "spotify", label: "Spotify" },
   { value: "facebook", label: "Facebook" },
 ];
+
+/** A social embed placed inside the article text; keeps its platform, link and code when saved. */
+export const EmbedBlock = Node.create({
+  name: "embedBlock",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    const attr = (name: string) => ({
+      default: "",
+      parseHTML: (el: HTMLElement) => el.getAttribute(name) || "",
+      renderHTML: (attrs: Record<string, string>) => ({ [name]: attrs[name] || "" }),
+    });
+    return {
+      "data-embed-platform": attr("data-embed-platform"),
+      "data-embed-url": attr("data-embed-url"),
+      "data-embed-code": attr("data-embed-code"),
+    };
+  },
+  parseHTML() {
+    return [{ tag: "div[data-embed-platform]" }];
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const platform = String(node.attrs["data-embed-platform"] || "").toUpperCase();
+    const label = node.attrs["data-embed-url"] || "custom embed code";
+    return ["div", mergeAttributes(HTMLAttributes), `📎 ${platform} embed: ${label}`];
+  },
+});
 
 interface RichTextEditorProps {
   value: string;
@@ -89,6 +118,7 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
       StarterKit.configure({ link: { openOnClick: false } }),
       Placeholder.configure({ placeholder: placeholder || "Write your article body here..." }),
       CharacterCount,
+      EmbedBlock,
     ],
     content: value,
     onUpdate: ({ editor }) => {
@@ -125,23 +155,18 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
   const insertEmbed = () => {
     if (!embedUrl && !embedCode) return;
 
-    // Build a visual placeholder block that stores embed data as attributes
-    const safeUrl = (embedUrl || "").replace(/"/g, "&quot;");
-    const safeCode = btoa(embedCode || ""); // base64 encode to avoid HTML issues
-    const label = embedUrl || `${embedPlatform} embed`;
-
-    const embedHtml = `
-      <div 
-        data-embed-platform="${embedPlatform}" 
-        data-embed-url="${safeUrl}" 
-        data-embed-code="${safeCode}"
-        style="border: 2px dashed #888; border-radius: 8px; padding: 12px 16px; margin: 8px 0; background: #f5f5f5; text-align: center; color: #555; font-size: 13px;"
-      >
-        📎 <strong>${embedPlatform.toUpperCase()}</strong> embed: ${label}
-      </div>
-    `;
-
-    editor.chain().focus().insertContent(embedHtml).run();
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: "embedBlock",
+        attrs: {
+          "data-embed-platform": embedPlatform,
+          "data-embed-url": embedUrl.trim(),
+          "data-embed-code": encodeEmbedCode(embedCode.trim()),
+        },
+      })
+      .run();
 
     // Reset
     setEmbedUrl("");
@@ -243,9 +268,12 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
         <ToolbarButton
           onClick={() => setShowEmbedDialog(true)}
           active={showEmbedDialog}
-          title="Insert Social Embed"
+          title="Insert embed at the cursor"
         >
-          <Share2 className="h-4 w-4" />
+          <span className="flex items-center gap-1 text-xs font-medium px-1">
+            <Share2 className="h-4 w-4" />
+            Embed
+          </span>
         </ToolbarButton>
         <div className="w-px h-5 bg-border mx-1" />
         <ToolbarButton
@@ -327,7 +355,7 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
             </button>
           </div>
           <p className="text-xs text-muted-foreground">
-            The embed will be inserted at your cursor position in the article body.
+            The embed is placed where your cursor is in the article text, so you can put it between any two paragraphs. Drag the block to move it.
           </p>
           <div className="grid grid-cols-2 gap-3">
             <div>

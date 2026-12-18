@@ -103,6 +103,9 @@ const SocialEmbedsEditor = ({ embeds, onChange }: SocialEmbedsEditorProps) => {
 
   return (
     <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Embeds added here appear after the article text. To place one between paragraphs, put your cursor there in the Article Body and press the Embed button in its toolbar.
+      </p>
       {embeds.map((embed, idx) => (
         <div
           key={idx}

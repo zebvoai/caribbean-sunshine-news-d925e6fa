@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import SocialEmbedRenderer from "@/components/SocialEmbedRenderer";
 import ArticleVideoPlayer from "@/components/ArticleVideoPlayer";
+import { decodeEmbedCode, decodeHtmlAttr } from "@/lib/embedCode";
 import { applyEntityLinks, ensureImageAlts, extractHeadings, injectHeadingIds, countWords } from "@/lib/entityLinker";
 
 interface InlineArticleBodyProps {
@@ -86,13 +87,8 @@ const InlineArticleBody = ({
 
       if (tag.includes("data-embed-platform")) {
         platform = extractAttr(tag, "data-embed-platform");
-        url = (extractAttr(tag, "data-embed-url") || "").replace(/&quot;/g, '"');
-        try {
-          const rawCode = extractAttr(tag, "data-embed-code");
-          code = rawCode ? atob(rawCode) : "";
-        } catch {
-          code = "";
-        }
+        url = decodeHtmlAttr(extractAttr(tag, "data-embed-url") || "");
+        code = decodeEmbedCode(extractAttr(tag, "data-embed-code"));
       } else {
         const plainMatch = tag.match(new RegExp(`<strong>(${platformAlts})<\\/strong>\\s*embed:\\s*(https?:\\/\\/[^<\\s]+)`, "i"));
         if (plainMatch) {

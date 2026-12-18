@@ -143,6 +143,13 @@
 }
 
 @layer components {
+  .ProseMirror div[data-embed-platform] {
+    @apply my-3 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 px-4 py-3 text-center text-sm font-medium text-foreground break-all cursor-grab;
+  }
+  .ProseMirror div[data-embed-platform].ProseMirror-selectednode {
+    @apply border-primary bg-primary/10;
+  }
+
   /* Reading progress bar */
   .reading-progress {
     @apply fixed top-0 left-0 h-[3px] z-[100] transition-none;
