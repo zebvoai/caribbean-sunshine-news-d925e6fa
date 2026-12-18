@@ -7,7 +7,7 @@ interface InlineArticleBodyProps {
   html: string;
   className?: string;
   style?: React.CSSProperties;
-  /** Apply automatic in-body entity linking (people, events, obituaries). Default true. */
+  /** Apply automatic in-body entity linking. Off by default: the owner wants only links the editor adds. */
   linkEntities?: boolean;
   /** If provided, fills empty/missing alt on any <img> with this string (usually the article title). */
   imageAltFallback?: string;
@@ -26,7 +26,7 @@ const InlineArticleBody = ({
   html: rawHtml,
   className,
   style,
-  linkEntities = true,
+  linkEntities = false,
   imageAltFallback,
   showToc = true,
 }: InlineArticleBodyProps) => {

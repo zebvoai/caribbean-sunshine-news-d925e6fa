@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -19,6 +19,8 @@ import {
   Minus,
   Share2,
   X,
+  Link as LinkIcon,
+  Unlink,
 } from "lucide-react";
 
 const PLATFORMS = [
@@ -34,6 +36,15 @@ interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+}
+
+/** Links the editor added to the article body, in reading order. */
+export function listBodyLinks(html: string): { text: string; href: string }[] {
+  if (!html || typeof DOMParser === "undefined") return [];
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return Array.from(doc.querySelectorAll("a[href]"))
+    .map((a) => ({ text: (a.textContent || "").trim(), href: a.getAttribute("href") || "" }))
+    .filter((l) => l.href);
 }
 
 const ToolbarButton = ({
@@ -69,10 +80,13 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
   const [embedPlatform, setEmbedPlatform] = useState("youtube");
   const [embedUrl, setEmbedUrl] = useState("");
   const [embedCode, setEmbedCode] = useState("");
+  const [showLinkBar, setShowLinkBar] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const bodyLinks = useMemo(() => listBodyLinks(value), [value]);
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({ link: { openOnClick: false } }),
       Placeholder.configure({ placeholder: placeholder || "Write your article body here..." }),
       CharacterCount,
     ],
@@ -86,6 +100,27 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
 
   const wordCount = editor.storage.characterCount?.words() ?? 0;
   const charCount = editor.storage.characterCount?.characters() ?? 0;
+
+  const onLink = editor.isActive("link");
+  const canLink = onLink || !editor.state.selection.empty;
+
+  const openLinkBar = () => {
+    setLinkUrl(editor.getAttributes("link").href || "");
+    setShowLinkBar(true);
+  };
+
+  const applyLink = () => {
+    const raw = linkUrl.trim();
+    if (!raw || !canLink) return;
+    const href = /^(https?:\/\/|mailto:|tel:|\/)/i.test(raw) ? raw : `https://${raw}`;
+    editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+    setShowLinkBar(false);
+  };
+
+  const removeLink = () => {
+    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    setShowLinkBar(false);
+  };
 
   const insertEmbed = () => {
     if (!embedUrl && !embedCode) return;
@@ -199,6 +234,12 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
           <Minus className="h-4 w-4" />
         </ToolbarButton>
         <div className="w-px h-5 bg-border mx-1" />
+        <ToolbarButton onClick={openLinkBar} active={onLink || showLinkBar} title="Add or edit link">
+          <LinkIcon className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton onClick={removeLink} active={false} title="Remove link">
+          <Unlink className="h-4 w-4" />
+        </ToolbarButton>
         <ToolbarButton
           onClick={() => setShowEmbedDialog(true)}
           active={showEmbedDialog}
@@ -222,6 +263,55 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
           <Redo className="h-4 w-4" />
         </ToolbarButton>
       </div>
+
+      {/* Link bar */}
+      {showLinkBar && (
+        <div className="border-b border-border bg-muted/10 p-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="url"
+              aria-label="Link address"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyLink();
+                }
+              }}
+              placeholder="https://www.dominicanews.dm/news/..."
+              className="flex-1 min-w-[14rem] border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <button
+              type="button"
+              onClick={applyLink}
+              disabled={!linkUrl.trim() || !canLink}
+              className="px-4 py-2 bg-primary text-primary-foreground text-sm rounded-md hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {onLink ? "Update link" : "Add link"}
+            </button>
+            {onLink && (
+              <button
+                type="button"
+                onClick={removeLink}
+                className="px-4 py-2 border border-border text-sm rounded-md hover:bg-muted transition-colors"
+              >
+                Remove link
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowLinkBar(false)}
+              className="px-4 py-2 border border-border text-sm rounded-md hover:bg-muted transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+          {!canLink && (
+            <p className="text-xs text-muted-foreground">Select the words you want to link first.</p>
+          )}
+        </div>
+      )}
 
       {/* Embed insertion dialog */}
       {showEmbedDialog && (
@@ -298,8 +388,35 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
       {/* Editor */}
       <EditorContent
         editor={editor}
-        className="prose prose-sm max-w-none p-4 min-h-[300px] focus-within:outline-none [&_.ProseMirror]:outline-none [&_.ProseMirror]:min-h-[280px] [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground [&_.ProseMirror_p.is-editor-empty:first-child::before]:float-left [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none"
+        className="prose prose-sm max-w-none p-4 min-h-[300px] focus-within:outline-none [&_.ProseMirror]:outline-none [&_.ProseMirror_a]:text-primary [&_.ProseMirror_a]:font-semibold [&_.ProseMirror_a]:underline [&_.ProseMirror_a]:decoration-2 [&_.ProseMirror_a]:underline-offset-2 [&_.ProseMirror_a]:bg-primary/10 [&_.ProseMirror_a]:rounded [&_.ProseMirror_a]:px-0.5 [&_.ProseMirror]:min-h-[280px] [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground [&_.ProseMirror_p.is-editor-empty:first-child::before]:float-left [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none"
       />
+      {/* Links in this article */}
+      <div className="px-4 py-3 border-t border-border bg-muted/10" data-testid="body-links">
+        <p className="text-xs font-semibold text-foreground">
+          Links in this article ({bodyLinks.length})
+        </p>
+        {bodyLinks.length === 0 ? (
+          <p className="text-xs text-muted-foreground mt-1">
+            No links yet. The website shows only the links you add here.
+          </p>
+        ) : (
+          <ul className="mt-1.5 space-y-1">
+            {bodyLinks.map((l, i) => (
+              <li key={`${l.href}-${i}`} className="text-xs flex flex-wrap gap-x-2">
+                <span className="font-medium text-foreground">{l.text || "(no text)"}</span>
+                <a
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline break-all"
+                >
+                  {l.href}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {/* Counters */}
       <div className="flex gap-4 px-4 py-2 border-t border-border bg-muted/20 text-xs text-muted-foreground">
         <span>{wordCount} words</span>

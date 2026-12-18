@@ -592,7 +592,7 @@ const ArticlePage = () => {
           </button>
         </div>
 
-        {/* ── Article Body (with inline embeds, entity links, TOC) ────── */}
+        {/* ── Article Body (with inline embeds, TOC; only the editor's own links) ────── */}
         <InlineArticleBody
           html={article.body}
           className="news-prose text-justify max-w-none"

@@ -158,11 +158,11 @@ const ImageUploader = ({
         <>
           {/* Preview */}
           {imageUrl && (
-            <div className="relative rounded-lg overflow-hidden border border-border">
+            <div className="relative rounded-lg overflow-hidden border border-border bg-muted">
               <img
                 src={getProxiedAssetUrl(imageUrl)}
                 alt={imageAlt || "Cover preview"}
-                className="w-full h-48 object-cover"
+                className="block w-full h-auto max-h-[28rem] object-contain bg-muted"
               />
               <button
                 type="button"

@@ -14,3 +14,8 @@
 - [x] Connect Zernio and find the Dominica News Facebook Page.
 - [x] Post each new update on published live coverage to Facebook (headline, text, link, photos), without delaying the update.
 - [ ] Confirm with the first real update that the post appears on the Facebook Page.
+
+# Article links
+- [x] Stop adding links to article text automatically; only links the editor adds are shown.
+- [x] Show the editor's own links clearly in the admin article editor.
+- [x] Show the full cover photo in the admin preview instead of a cropped strip.
