@@ -7,8 +7,7 @@ import { resolveSlugConflict } from "./slugConflict.ts";
 
 const facebookDeps = () => ({
   fetch,
-  lovableKey: Deno.env.get("LOVABLE_API_KEY"),
-  zernioKey: Deno.env.get("UDC_ZERNIO_API_KEY"),
+  zernioKey: Deno.env.get("ZERNIO_API_KEY"),
 });
 
 const corsHeaders = {

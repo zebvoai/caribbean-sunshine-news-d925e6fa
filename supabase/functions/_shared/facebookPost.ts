@@ -1,8 +1,8 @@
 import { getLivePhotos, type LivePhoto } from "./livePhotos.ts";
 
-/** Posts new live timeline entries and newly published articles to the newsroom's Facebook Page through the Zernio connection. */
+/** Posts new live timeline entries and newly published articles to the newsroom's Facebook Page using the private Zernio project secret. */
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/udc_zernio/v2";
+const ZERNIO_URL = "https://api.zernio.com/v2";
 const SITE_URL = "https://www.dominicanews.dm";
 const MAX_PHOTOS = 10;
 
@@ -67,7 +67,6 @@ export function buildFacebookPost(coverage: Coverage, entry: Entry) {
 
 interface Deps {
   fetch: typeof fetch;
-  lovableKey: string | undefined;
   zernioKey: string | undefined;
   sleep?: (ms: number) => Promise<void>;
   pollAttempts?: number;
@@ -79,12 +78,11 @@ async function call(deps: Deps, path: string, init: RequestInit = {}) {
   // A hung request must not outlive the worker and leave the entry marked as still sending.
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 10_000);
-  const res = await deps.fetch(`${GATEWAY_URL}${path}`, {
+  const res = await deps.fetch(`${ZERNIO_URL}${path}`, {
     ...init,
     signal: abort.signal,
     headers: {
-      Authorization: `Bearer ${deps.lovableKey}`,
-      "X-Connection-Api-Key": deps.zernioKey!,
+      Authorization: `Bearer ${deps.zernioKey}`,
       "Content-Type": "application/json",
       ...(init.headers || {}),
     },
@@ -129,7 +127,7 @@ async function publishOnce(deps: Deps, accountId: string, post: { content: strin
 
 /** Sends one prepared post. Never throws: a Facebook problem must not affect what was saved on the site. */
 async function publish(post: { content: string; mediaItems: unknown[] }, key: string, deps: Deps): Promise<FacebookPostResult> {
-  if (!deps.lovableKey || !deps.zernioKey) return failed("Zernio is not connected");
+  if (!deps.zernioKey) return failed("Zernio API key is not configured");
   try {
     const accounts = await call(deps, "/accounts?platform=facebook&status=connected&search=938215259383532");
     const matches = (accounts?.data || []).filter((account: any) =>

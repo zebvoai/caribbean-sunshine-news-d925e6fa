@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
 
     // Newly published articles go to Facebook after the response; a failure there never blocks publishing.
     if (due.length) {
-      const deps = { fetch, lovableKey: Deno.env.get("LOVABLE_API_KEY"), zernioKey: Deno.env.get("UDC_ZERNIO_API_KEY") };
+      const deps = { fetch, zernioKey: Deno.env.get("ZERNIO_API_KEY") };
       const task = (async () => {
         for (const d of due) {
           await shareArticleToFacebook(db.collection("articles"), d._id, deps)

@@ -10,7 +10,7 @@ const entry = {
   images: [{ url: "https://cdn.example.com/a.jpg", alt: "Queue", caption: null }],
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const deps = (fetch: any) => ({ fetch, lovableKey: "l", zernioKey: "z", sleep: async () => {}, pollAttempts: 2 });
+const deps = (fetch: any) => ({ fetch, zernioKey: "test-private-key", sleep: async () => {}, pollAttempts: 2 });
 
 describe("Facebook post for a live update", () => {
   it("contains the headline, text, link to the update and its photos", () => {
@@ -61,6 +61,19 @@ describe("Facebook post for a live update", () => {
     expect(shouldPostToFacebook(coverage, entry)).toBe(true);
     expect(shouldPostToFacebook({ slug: "election", status: "draft" }, entry)).toBe(false);
     expect(shouldPostToFacebook({ slug: "election", status: "scheduled" }, entry)).toBe(false);
+  });
+  it("uses the private key only with the direct Zernio API", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => json({ data: [] }));
+    await publishEntryToFacebook(coverage, entry, deps(fetch));
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toMatch(/^https:\/\/api\.zernio\.com\/v2\/accounts/);
+    expect(init!.headers).toMatchObject({ Authorization: "Bearer test-private-key" });
+    expect(init!.headers).not.toHaveProperty("X-Connection-Api-Key");
+  });
+  it("does not call Zernio without the private project key", async () => {
+    const fetch = vi.fn();
+    expect((await publishEntryToFacebook(coverage, entry, { ...deps(fetch), zernioKey: undefined })).status).toBe("failed");
+    expect(fetch).not.toHaveBeenCalled();
   });
   it("never publishes to a different connected Facebook Page", async () => {
     const fetch = vi.fn(async () => json({ data: [{ id: "other", platformUserId: "owner:page:123" }] }));
