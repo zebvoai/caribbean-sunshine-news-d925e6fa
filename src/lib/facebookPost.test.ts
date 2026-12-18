@@ -27,7 +27,7 @@ describe("Facebook post for a live update", () => {
     const longEntry = { ...entry, content: paragraphs.map((p) => `<p>${p}</p>`).join("") };
     const expected = `BREAKING: Polls close in Roseau\n\n${paragraphs.join("\n\n")}\n\nFollow live updates: https://www.dominicanews.dm/live/election#update-abc`;
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+      if (url.includes("/accounts")) return json({ data: [{ id: "page1", platformUserId: "owner:page:938215259383532" }] });
       if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
       if (url.includes("/jobs/job_post_p1")) return json({ status: "succeeded" });
       return json({ platforms: [{ platformPostUrl: "https://facebook.com/1" }] });
@@ -48,7 +48,7 @@ describe("Facebook post for a live update", () => {
   });
   it("does not report a failure when only the status check fails after Zernio accepted the post", async () => {
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+      if (url.includes("/accounts")) return json({ data: [{ id: "page1", platformUserId: "owner:page:938215259383532" }] });
       if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
       return json({ error: { message: "not found" } }, 404);
     });
@@ -62,9 +62,28 @@ describe("Facebook post for a live update", () => {
     expect(shouldPostToFacebook({ slug: "election", status: "draft" }, entry)).toBe(false);
     expect(shouldPostToFacebook({ slug: "election", status: "scheduled" }, entry)).toBe(false);
   });
+  it("never publishes to a different connected Facebook Page", async () => {
+    const fetch = vi.fn(async () => json({ data: [{ id: "other", platformUserId: "owner:page:123" }] }));
+    expect((await publishEntryToFacebook(coverage, entry, deps(fetch))).status).toBe("failed");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("selects Dominica News even when another Page is listed first", async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/accounts")) return json({ data: [
+        { id: "other", platformUserId: "owner:page:123" },
+        { id: "news", platformUserId: "owner:page:938215259383532" },
+      ] });
+      if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
+      if (url.includes("/jobs/")) return json({ status: "succeeded" });
+      return json({ platforms: [{}] });
+    });
+    expect((await publishEntryToFacebook(coverage, entry, deps(fetch))).status).toBe("posted");
+    const create = fetch.mock.calls.find(([u, i]) => u.endsWith("/posts") && i?.method === "POST")!;
+    expect(JSON.parse(create[1]!.body as string).platforms[0].accountId).toBe("news");
+  });
   it("publishes once to the connected page and reports the Facebook link", async () => {
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+      if (url.includes("/accounts")) return json({ data: [{ id: "page1", platformUserId: "owner:page:938215259383532" }] });
       if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
       if (url.includes("/jobs/job_post_p1")) return json({ status: "succeeded" });
       return json({ platforms: [{ platformPostUrl: "https://facebook.com/1" }] });
@@ -79,7 +98,7 @@ describe("Facebook post for a live update", () => {
   it("retries without photos when Facebook rejects them", async () => {
     const bodies: any[] = [];
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+      if (url.includes("/accounts")) return json({ data: [{ id: "page1", platformUserId: "owner:page:938215259383532" }] });
       if (url.endsWith("/posts") && init?.method === "POST") { bodies.push(JSON.parse(init.body as string)); return json({ id: `p${bodies.length}` }, 202); }
       if (url.includes("/jobs/job_post_p1")) return json({ status: "failed", errors: [{ message: "Image too large" }] });
       if (url.includes("/jobs/job_post_p2")) return json({ status: "succeeded" });
@@ -104,7 +123,7 @@ describe("Facebook share for a published article", () => {
     status: "published", publishedAt: new Date("2026-12-17T11:00:00Z"),
   };
   const okFetch = () => vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.includes("/accounts")) return json({ data: [{ id: "page1" }] });
+    if (url.includes("/accounts")) return json({ data: [{ id: "page1", platformUserId: "owner:page:938215259383532" }] });
     if (url.endsWith("/posts") && init?.method === "POST") return json({ id: "p1" }, 202);
     if (url.includes("/jobs/job_post_p1")) return json({ status: "succeeded" });
     return json({ platforms: [{ platformPostUrl: "https://facebook.com/1" }] });

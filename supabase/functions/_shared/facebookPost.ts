@@ -131,9 +131,11 @@ async function publishOnce(deps: Deps, accountId: string, post: { content: strin
 async function publish(post: { content: string; mediaItems: unknown[] }, key: string, deps: Deps): Promise<FacebookPostResult> {
   if (!deps.lovableKey || !deps.zernioKey) return failed("Zernio is not connected");
   try {
-    const accounts = await call(deps, "/accounts?platform=facebook&status=connected");
-    const accountId = accounts?.data?.[0]?.id;
-    if (!accountId) return failed("No Facebook Page is connected in Zernio");
+    const accounts = await call(deps, "/accounts?platform=facebook&status=connected&search=938215259383532");
+    const matches = (accounts?.data || []).filter((account: any) =>
+      account.platformUserId?.endsWith(":page:938215259383532") && !account.needsReconnection);
+    const accountId = matches.length === 1 ? matches[0].id : null;
+    if (!accountId) return failed("The Dominica News Facebook Page is unavailable or ambiguous in Zernio");
     const attempts = deps.pollAttempts ?? 10;
     const result = await publishOnce(deps, accountId, post, key, attempts);
     // A photo Facebook rejects (too large, wrong format) must not stop the update itself.
