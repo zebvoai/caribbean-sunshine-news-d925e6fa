@@ -1,0 +1,87 @@
+import { buildFacebookPost, htmlToText, shouldPostToFacebook, shouldShareArticle, type FacebookPostResult } from "./facebookPost.ts";
+
+const BASE = "https://api.zernio.com/v2";
+const USER_ID = "2029869568035037184";
+const HANDLE = "dominicanewsdm";
+interface Deps { fetch: typeof fetch; zernioKey?: string; sleep?: (ms: number) => Promise<void>; pollAttempts?: number }
+interface Collection { findOne(filter: unknown): Promise<any>; updateOne(filter: unknown, update: unknown): Promise<{ modifiedCount: number }> }
+type Result = FacebookPostResult & { providerPostId?: string };
+const failure = (error: string): Result => ({ status: "failed", url: null, error: error.slice(0, 200) });
+
+/** Conservative weighted budget (every Unicode codepoint counts as two); never split the canonical URL. */
+export function conciseXCaption(headline: string, link: string): string {
+  const clean = htmlToText(headline).replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
+  // URLs count as 23 on X. Reserve newline and ellipsis, using a conservative headline budget.
+  const chars = Array.from(clean);
+  const shortened = chars.length > 120 ? `${chars.slice(0, 119).join("").trimEnd()}…` : clean;
+  return [shortened, link].filter(Boolean).join("\n\n");
+}
+
+export function buildXArticlePost(article: any) {
+  return { content: conciseXCaption(`${article.isBreaking ? "BREAKING: " : ""}${article.title || ""}`, `https://www.dominicanews.dm/news/${article.slug}`), mediaItems: [] as unknown[] };
+}
+export function buildXEntryPost(coverage: any, entry: any) {
+  const original = buildFacebookPost(coverage, entry);
+  const headline = `${entry.label === "breaking" ? "BREAKING: " : ""}${entry.title?.trim() || htmlToText(entry.content || "").split("\n\n")[0] || "Live update"}`;
+  return { content: conciseXCaption(headline, `https://www.dominicanews.dm/live/${coverage.slug}#update-${entry.id}`), mediaItems: original.mediaItems.slice(0, 4) };
+}
+export function shouldShareOnX(article: any, now = new Date()) {
+  return shouldShareArticle(article ? { ...article, facebook: article.twitter } : article, now);
+}
+
+async function call(deps: Deps, path: string, init: RequestInit = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  let res: Response;
+  let text: string;
+  try {
+    res = await deps.fetch(`${BASE}${path}`, { ...init, signal: controller.signal, headers: { Authorization: `Bearer ${deps.zernioKey}`, "Content-Type": "application/json", ...init.headers } });
+    text = await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+  let body: any;
+  try { body = text ? JSON.parse(text) : null; } catch { body = null; }
+  if (!res.ok) throw new Error(body?.error?.message || body?.message || `Zernio answered ${res.status}`);
+  return body;
+}
+
+export async function publishOnX(post: { content: string; mediaItems: unknown[] }, key: string, deps: Deps): Promise<Result> {
+  if (!deps.zernioKey) return failure("Zernio API key is not configured");
+  let providerPostId: string | undefined;
+  try {
+    const accounts = await call(deps, "/accounts?platform=twitter&status=connected&search=Dominicanewsdm");
+    const matches = (accounts?.data || []).filter((a: any) => a.platform === "twitter" && a.platformUserId === USER_ID && a.username?.replace(/^@/, "").toLowerCase() === HANDLE && !a.needsReconnection);
+    if (matches.length !== 1) return failure("@Dominicanewsdm is unavailable or ambiguous in Zernio");
+    const created = await call(deps, "/posts", { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ content: post.content, ...(post.mediaItems.length ? { mediaItems: post.mediaItems } : {}), platforms: [{ platform: "twitter", accountId: matches[0].id }], publishNow: true }) });
+    providerPostId = created?.id;
+    if (!providerPostId) return { status: "unconfirmed", url: null, error: "Zernio accepted the request without a post ID" };
+    for (let i = 0; i < (deps.pollAttempts ?? 10); i++) {
+      await (deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(3000);
+      const saved = await call(deps, `/posts/${providerPostId}`).catch(() => null);
+      const leg = saved?.platforms?.find((p: any) => p.platform === "twitter" && p.accountId === matches[0].id);
+      if (leg?.status === "published") return { status: "posted", url: leg.platformPostUrl || leg.url || null, error: null, providerPostId };
+      if (leg?.status === "failed") return { ...failure(typeof leg.error === "string" ? leg.error : leg.error?.message || "X refused the post"), providerPostId };
+    }
+    return { status: "unconfirmed", url: null, error: null, providerPostId };
+  } catch (e) {
+    // Once a provider ID exists, an unreadable status is not evidence that the post failed.
+    if (providerPostId) return { status: "unconfirmed", url: null, error: null, providerPostId };
+    return failure(e instanceof Error ? e.message : "X share failed");
+  }
+}
+
+export async function shareArticleToX(articles: Collection, _id: unknown, deps: Deps, now = new Date()): Promise<Result | null> {
+  const article = await articles.findOne({ _id });
+  if (!shouldShareOnX(article, now)) return null;
+  const seen = article.twitter ? { "twitter.status": article.twitter.status, "twitter.at": article.twitter.at ?? null } : { twitter: null };
+  const claim = await articles.updateOne({ _id, ...seen, status: "published", deletedAt: null }, { $set: { twitter: { status: "sending", url: null, error: null, at: now } } });
+  if (claim.modifiedCount !== 1) return null;
+  const result = await publishOnX(buildXArticlePost(article), `x-article-${String(_id)}`, deps);
+  await articles.updateOne({ _id }, { $set: { twitter: { ...result, at: new Date() } } });
+  return result;
+}
+export async function publishEntryToX(coverage: any, entry: any, deps: Deps): Promise<Result | null> {
+  if (!shouldPostToFacebook(coverage, entry)) return null;
+  return publishOnX(buildXEntryPost(coverage, entry), `x-live-entry-${entry.id}`, deps);
+}

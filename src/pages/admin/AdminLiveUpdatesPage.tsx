@@ -161,14 +161,14 @@ const AdminLiveUpdatesPage = () => {
   };
 
   // While a Facebook post is still being sent, refresh the timeline so its outcome appears.
-  const sendingToFacebook = entries.some((e) => e.facebook_post?.status === "sending" && Date.now() - new Date(e.created_at).getTime() < 3 * 60_000);
+  const sendingToFacebook = entries.some((e) => (e.facebook_post?.status === "sending" || e.twitter_post?.status === "sending") && Date.now() - new Date(e.created_at).getTime() < 3 * 60_000);
   useEffect(() => {
     if (!editId || !sendingToFacebook) return;
     const timer = setInterval(async () => {
       try {
         const item = await mongoApi.getLiveUpdateById(editId);
-        const fresh = new Map((item.entries || []).map((e) => [e.id, e.facebook_post]));
-        setEntries((prev) => prev.map((e) => (fresh.has(e.id) ? { ...e, facebook_post: fresh.get(e.id) } : e)));
+        const fresh = new Map((item.entries || []).map((e) => [e.id, { facebook_post: e.facebook_post, twitter_post: e.twitter_post }]));
+        setEntries((prev) => prev.map((e) => (fresh.has(e.id) ? { ...e, ...fresh.get(e.id) } : e)));
       } catch { /* try again on the next tick */ }
     }, 8000);
     return () => clearInterval(timer);
@@ -488,6 +488,15 @@ const AdminLiveUpdatesPage = () => {
                       />
                       {entry.author_name && (
                         <p className="mt-2 text-xs text-muted-foreground">Posted by {entry.author_name}</p>
+                      )}
+                      {entry.twitter_post && (
+                        <p className="mt-2 text-xs text-muted-foreground" data-testid="x-status">
+                          {entry.twitter_post.status === "sending" && "Sending to X…"}
+                          {entry.twitter_post.status === "unconfirmed" && "Sent to X; not confirmed yet. Check @Dominicanewsdm."}
+                          {entry.twitter_post.status === "posted" && (entry.twitter_post.url
+                            ? <a href={entry.twitter_post.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Posted to X</a> : "Posted to X")}
+                          {entry.twitter_post.status === "failed" && <span className="text-destructive">X post failed: {entry.twitter_post.error || "Check Zernio"}</span>}
+                        </p>
                       )}
                       {entry.facebook_post && (
                         <p className="mt-2 text-xs text-muted-foreground" data-testid="facebook-status">

@@ -1,5 +1,6 @@
 import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
+import { shareArticleToX } from "../_shared/twitterPost.ts";
 import { shareArticleToFacebook } from "../_shared/facebookPost.ts";
 
 const corsHeaders = {
@@ -47,8 +48,10 @@ Deno.serve(async (req) => {
       const deps = { fetch, zernioKey: Deno.env.get("ZERNIO_API_KEY") };
       const task = (async () => {
         for (const d of due) {
-          await shareArticleToFacebook(db.collection("articles"), d._id, deps)
-            .catch((e) => console.error("Facebook article share failed:", e));
+          await Promise.allSettled([
+            shareArticleToFacebook(db.collection("articles"), d._id, deps),
+            shareArticleToX(db.collection("articles"), d._id, deps),
+          ]);
         }
       })();
       (globalThis as any).EdgeRuntime?.waitUntil?.(task);

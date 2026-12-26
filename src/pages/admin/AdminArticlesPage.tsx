@@ -220,6 +220,16 @@ const AdminArticlesPage = () => {
                   <p className="text-[13px] text-muted-foreground/70 font-body line-clamp-2 leading-relaxed">
                     {article.excerpt}
                   </p>
+                  {article.twitter_post && article.publication_status === "published" && (
+                    <p className="mt-2 text-xs text-muted-foreground font-body" data-testid="article-x-status">
+                      {article.twitter_post.status === "sending" && "Sending to X…"}
+                      {article.twitter_post.status === "unconfirmed" && "Sent to X; not confirmed yet. Check @Dominicanewsdm."}
+                      {article.twitter_post.status === "posted" && (article.twitter_post.url
+                        ? <a href={article.twitter_post.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Shared on X</a>
+                        : "Shared on X")}
+                      {article.twitter_post.status === "failed" && <span className="text-destructive">X share failed: {article.twitter_post.error || "Check Zernio"}</span>}
+                    </p>
+                  )}
                   {article.facebook_post && article.publication_status === "published" && (
                     <p className="mt-2 text-xs text-muted-foreground font-body" data-testid="article-facebook-status">
                       {article.facebook_post.status === "sending" && "Sending to Facebook…"}

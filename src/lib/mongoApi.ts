@@ -105,6 +105,7 @@ export interface MongoArticle {
   created_at: string | null;
   updated_at: string | null;
   facebook_post?: FacebookPostStatus | null;
+  twitter_post?: FacebookPostStatus | null;
   // Full article only:
   body?: string;
   tags?: string[];
@@ -241,6 +242,7 @@ export interface LiveBlogEntry {
   image_caption?: string | null;
   /** Outcome of the automatic Facebook Page post for this entry; null when none was sent. */
   facebook_post?: FacebookPostStatus | null;
+  twitter_post?: FacebookPostStatus | null;
 }
 
 export interface CreateLiveUpdatePayload {

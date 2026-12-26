@@ -3,6 +3,7 @@ import { getLivePhotos } from "../_shared/livePhotos.ts";
 import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
 import { confirmArticleShare, publishEntryToFacebook, shareArticleToFacebook, shouldPostToFacebook } from "../_shared/facebookPost.ts";
+import { publishEntryToX, shareArticleToX } from "../_shared/twitterPost.ts";
 import { resolveSlugConflict } from "./slugConflict.ts";
 
 const facebookDeps = () => ({
@@ -158,6 +159,7 @@ const normalizeArticle = (doc: any, full = false) => {
     tags: doc.tags || [],
     created_at: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updated_at: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
+    twitter_post: doc.twitter?.status ? { status: doc.twitter.status, url: doc.twitter.url || null, error: doc.twitter.error || null } : null,
     facebook_post: doc.facebook?.status ? { status: doc.facebook.status, url: doc.facebook.url || null, error: doc.facebook.error || null } : null,
   };
 
@@ -410,8 +412,10 @@ Deno.serve(async (req) => {
     if (resource === "articles") {
       // Runs after the response so a slow or failing Facebook post never delays or blocks saving.
       const shareOnFacebook = (_id: ObjectId) => {
-        const task = shareArticleToFacebook(db.collection("articles"), _id, facebookDeps())
-          .catch((e) => console.error("Facebook article share failed:", e));
+        const task = Promise.allSettled([
+          shareArticleToFacebook(db.collection("articles"), _id, facebookDeps()),
+          shareArticleToX(db.collection("articles"), _id, facebookDeps()),
+        ]);
         (globalThis as any).EdgeRuntime?.waitUntil?.(task);
       };
 
@@ -1057,6 +1061,7 @@ Deno.serve(async (req) => {
       title: e.title || null,
       label: cleanLabel(e.label),
       image_caption: e.imageCaption || null,
+      twitter_post: e.twitter?.status ? { status: e.twitter.status, url: e.twitter.url || null, error: e.twitter.error || null } : null,
       facebook_post: e.facebook?.status ? { status: e.facebook.status, url: e.facebook.url || null, error: e.facebook.error || null } : null,
     });
 
@@ -1230,7 +1235,7 @@ Deno.serve(async (req) => {
         );
         if (!coverage) return jsonError("Live update not found", 404);
         const toFacebook = shouldPostToFacebook(coverage, entry);
-        const saved: any = toFacebook ? { ...entry, facebook: { status: "sending", url: null, error: null } } : entry;
+        const saved: any = toFacebook ? { ...entry, twitter: { status: "sending", url: null, error: null }, facebook: { status: "sending", url: null, error: null } } : entry;
         await db.collection("liveupdates").updateOne(
           { _id: new ObjectId(parentId) },
           { $push: { entries: saved }, $set: { updatedAt: now } }
@@ -1242,6 +1247,11 @@ Deno.serve(async (req) => {
             { $set: { "entries.$.facebook": { ...result, at: new Date() } } }
           )).catch((e) => console.error("Facebook post bookkeeping failed:", e));
           (globalThis as any).EdgeRuntime?.waitUntil?.(task);
+          const xTask = publishEntryToX(coverage, entry, facebookDeps()).then((result) => result && db.collection("liveupdates").updateOne(
+            { _id: new ObjectId(parentId), "entries.id": entry.id },
+            { $set: { "entries.$.twitter": { ...result, at: new Date() } } }
+          )).catch((e) => console.error("X post bookkeeping failed:", e));
+          (globalThis as any).EdgeRuntime?.waitUntil?.(xTask);
         }
         return jsonResponse({ success: true, entry: normEntry(saved) });
       }

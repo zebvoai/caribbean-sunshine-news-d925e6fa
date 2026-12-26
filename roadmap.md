@@ -19,3 +19,9 @@
 - [x] Stop adding links to article text automatically; only links the editor adds are shown.
 - [x] Show the editor's own links clearly in the admin article editor.
 - [x] Show the full cover photo in the admin preview instead of a cropped strip.
+
+# X auto-posting
+- [x] Verify @Dominicanewsdm is connected in Zernio.
+- [x] Add independent publish-once X sharing to article and live-entry publication paths.
+- [x] Show X outcomes in Admin; 94 tests passed, browser status check passed, both publishing functions deployed.
+- [ ] Confirm the first real X post after an actual publication (no unsolicited test posts).
