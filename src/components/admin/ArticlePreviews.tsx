@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Smartphone, Monitor, Search, MoreHorizontal, ThumbsUp, MessageCircle, Share2, Heart, Repeat2, Bookmark, Globe, ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -9,6 +9,20 @@ export default function ArticlePreviews({ title, excerpt, slug, image, live = fa
   const [platform, setPlatform] = useState(0);
   const [device, setDevice] = useState("phone");
   const phone = device === "phone";
+  const stage = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const frameWidth = phone ? 390 : 800;
+  const scale = size.width ? Math.min(1, size.width / frameWidth) : 1;
+  useEffect(() => {
+    if (!stage.current || !frame.current) return;
+    const measure = () => setSize({ width: stage.current?.clientWidth || 0, height: frame.current?.offsetHeight || 0 });
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage.current);
+    observer.observe(frame.current);
+    measure();
+    return () => observer.disconnect();
+  }, [device]);
   const headline = title || "Your article headline";
   const description = excerpt || "Add an article description to preview the summary readers may see.";
   const path = `${live ? "live" : "news"}/${slug || "article-slug"}`;
@@ -24,8 +38,9 @@ export default function ArticlePreviews({ title, excerpt, slug, image, live = fa
       <ToggleGroupItem value="phone" aria-label="Phone preview" className="flex-1 gap-2"><Smartphone className="h-4 w-4" />Phone</ToggleGroupItem>
       <ToggleGroupItem value="computer" aria-label="Computer preview" className="flex-1 gap-2"><Monitor className="h-4 w-4" />Computer</ToggleGroupItem>
     </ToggleGroup>
-    <div className="overflow-x-auto rounded-xl bg-muted/40 p-2 sm:p-5">
-      <div className={`mx-auto overflow-hidden border border-[#dadce0] bg-white text-[#202124] shadow-sm ${phone ? 'w-full max-w-[390px] rounded-[20px]' : 'w-full min-w-[600px] max-w-[960px] rounded-lg'}`} style={{fontFamily:'Arial, Helvetica, sans-serif'}}>
+    <div className="min-w-0 rounded-xl bg-muted/40 p-2">
+      <div ref={stage} data-testid="preview-stage" className="relative w-full overflow-hidden" style={{ height: size.height ? size.height * scale : undefined }}>
+      <div ref={frame} className={`absolute left-0 top-0 overflow-hidden border border-[#dadce0] bg-white text-[#202124] shadow-sm ${phone ? 'rounded-[20px]' : 'rounded-lg'}`} style={{fontFamily:'Arial, Helvetica, sans-serif', width: frameWidth, transform: `scale(${scale})`, transformOrigin: 'top left', marginLeft: Math.max(0, (size.width - frameWidth * scale) / 2)}}>
         <div className="flex h-9 items-center justify-between border-b border-[#e8eaed] bg-[#f8f9fa] px-4 text-[11px] text-[#5f6368]">{phone ? <><span>9:41</span><span className="rounded-full bg-white px-6 py-1">{platform < 2 ? 'google.com' : platform === 2 ? 'facebook.com' : 'x.com'}</span><span>•••</span></> : <><span className="tracking-[4px]">● ● ●</span><span>{platform < 2 ? 'google.com' : platform === 2 ? 'facebook.com' : 'x.com'}</span><span>＋</span></>}</div>
         <div aria-label={`${platforms[platform]} ${device} mockup`}>
           {platform === 0 && <>
@@ -40,6 +55,7 @@ export default function ArticlePreviews({ title, excerpt, slug, image, live = fa
           {platform === 2 && <div className={phone ? '' : 'bg-[#f0f2f5] px-12 py-7'}><div className="mx-auto max-w-[540px] overflow-hidden rounded-lg bg-white"><div className="flex items-center gap-3 p-4"><img src="/favicon.svg" alt="" className="h-10 w-10 rounded-full"/><div><p className="text-[15px] font-semibold text-[#050505]">Dominica News</p><p className="flex items-center gap-1 text-xs text-[#65676b]">Just now · <Globe className="h-3 w-3"/></p></div><MoreHorizontal className="ml-auto h-5 w-5 text-[#65676b]"/></div><div><div aria-label="Facebook post caption" className="space-y-3 px-4 pb-4 text-[15px] leading-5 text-[#050505]"><p>{breaking ? "BREAKING: " : ""}{headline}</p>{excerpt && <p>{excerpt}</p>}<p className="break-words">Read more: https://dominicanews.dm/{path}</p></div>{photo}<div className="border-y border-[#dddfe2] bg-[#f0f2f5] px-4 py-3"><p className="text-xs uppercase text-[#65676b]">dominicanews.dm</p><p className="mt-1 line-clamp-2 text-[17px] font-semibold leading-[1.3] text-[#050505]">{headline}</p><p className="mt-1 line-clamp-1 text-sm text-[#65676b]">{description}</p></div></div><div className="mx-3 flex justify-around py-3 text-[13px] font-semibold text-[#65676b]"><span className="flex items-center gap-2"><ThumbsUp className="h-4 w-4"/>Like</span><span className="flex items-center gap-2"><MessageCircle className="h-4 w-4"/>Comment</span><span className="flex items-center gap-2"><Share2 className="h-4 w-4"/>Share</span></div></div></div>}
           {platform === 3 && <div className={`mx-auto max-w-[600px] ${phone ? 'p-3' : 'border-x border-[#eff3f4] p-5'}`}><div className="flex gap-3"><img src="/favicon.svg" alt="" className="h-10 w-10 shrink-0 rounded-full"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-1 text-[14px]"><span className="font-bold text-[#0f1419]">Dominica News</span><span className="text-[#536471]">@Dominicanewsdm · now</span><MoreHorizontal className="ml-auto h-4 w-4 text-[#536471]"/></div><p className="mt-2 text-[15px] leading-5 text-[#0f1419]">{headline}</p><p className="mt-1 break-all text-[15px] leading-5 text-[#1d9bf0]">dominicanews.dm/{path}</p><div className="relative mt-3 overflow-hidden rounded-2xl border border-[#cfd9de]">{photo}<span className="absolute bottom-2 left-2 right-2 line-clamp-2 w-fit rounded bg-black/70 px-2 py-1 text-[13px] text-white">{headline}</span></div><p className="mt-1 text-[11px] text-[#536471]">From dominicanews.dm</p><div className="mt-4 flex justify-between text-[#536471]"><MessageCircle className="h-4 w-4"/><Repeat2 className="h-4 w-4"/><Heart className="h-4 w-4"/><Bookmark className="h-4 w-4"/><Share2 className="h-4 w-4"/></div></div></div></div>}
         </div>
+      </div>
       </div>
     </div>
     <p className="text-xs leading-relaxed text-muted-foreground">Preview only—not a live result or post. Uses your current headline, description and cover image. Google may rewrite text; platforms may crop images or change their layouts.</p>
