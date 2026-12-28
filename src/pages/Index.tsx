@@ -13,6 +13,7 @@ import TrendingSidebar from "@/components/TrendingSidebar";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
 import { getProxiedAssetUrl, getOptimizedImageUrl, retryImageFallback } from "@/lib/networkProxy";
 import type { NewsArticle } from "@/data/newsData";
+import { mergeHomeNews, newsTimestamp } from "@/lib/homeNewsOrder";
 
 
 const toNewsArticle = (a: MongoArticle): NewsArticle & { slug: string } => ({
@@ -137,7 +138,7 @@ const Index = () => {
   const activeLiveUpdates = liveUpdates.filter((u) => u.is_live);
   const endedLiveUpdates = liveUpdates.filter((u) => !u.is_live);
 
-  const mappedArticles = articles.map((a) => ({ ...toNewsArticle(a), is_breaking: a.is_breaking }));
+  const mappedArticles = articles.map((a) => ({ ...toNewsArticle(a), is_breaking: a.is_breaking, is_live_update: false, newsTimestamp: newsTimestamp(a) }));
   const breakingArticles = breakingRaw.filter((a) => a.is_breaking).map(toBreakingArticle);
 
   const endedLiveAsCards = endedLiveUpdates.map((u) => ({
@@ -153,6 +154,7 @@ const Index = () => {
     slug: u.slug,
     is_breaking: false,
     is_live_update: true,
+    newsTimestamp: newsTimestamp(u),
   }));
 
   const catMeta = activeCat ? CATEGORY_META[activeCat.toLowerCase()] : null;
@@ -161,6 +163,10 @@ const Index = () => {
 
   const heroArticle = !activeCat && mappedArticles.length > 0 ? mappedArticles[0] : null;
   const gridArticles = !activeCat ? mappedArticles.slice(1) : mappedArticles;
+  const orderedGridArticles = activeCat ? gridArticles : mergeHomeNews(
+    gridArticles, endedLiveAsCards, !!hasNextPage,
+    articles.length ? Math.min(...articles.map(newsTimestamp)) : 0,
+  );
   const trendingArticles = !activeCat ? mappedArticles.slice(1, 6) : [];
 
   const isCategory = !!activeCat;
@@ -393,7 +399,7 @@ const Index = () => {
                 <div key={i} className="rounded-2xl skeleton-shimmer h-80" />
               ))}
             </div>
-          ) : mappedArticles.length === 0 ? (
+          ) : mappedArticles.length === 0 && orderedGridArticles.length === 0 ? (
             <div className="text-center py-24 text-muted-foreground font-body">
               <div className="w-16 h-16 rounded-2xl bg-muted/60 flex items-center justify-center mx-auto mb-5">
                 <span className="text-2xl">📰</span>
@@ -415,14 +421,9 @@ const Index = () => {
               {/* Main grid + Trending sidebar */}
               <div className={`grid grid-cols-1 gap-12 ${!activeCat && trendingArticles.length > 0 ? "lg:grid-cols-[1fr_300px]" : ""}`}>
                 <div className={`grid grid-cols-1 sm:grid-cols-2 gap-7 stagger-children ${activeCat ? "lg:grid-cols-3" : ""}`}>
-                  {!activeCat && endedLiveAsCards.map((card) => (
-                    <Link key={`live-${card.slug}`} to={`/live/${card.slug}`} className="block">
-                      <NewsCard article={card} isLiveEnded />
-                    </Link>
-                  ))}
-                  {gridArticles.map((article) => (
-                    <Link key={article.slug} to={`/news/${article.slug}`} className="block">
-                      <NewsCard article={article} isBreaking={article.is_breaking} />
+                  {orderedGridArticles.map((article) => (
+                    <Link key={`${article.is_live_update ? "live" : "news"}-${article.slug}`} to={`/${article.is_live_update ? "live" : "news"}/${article.slug}`} className="block">
+                      <NewsCard article={article} isBreaking={article.is_breaking} isLiveEnded={article.is_live_update} />
                     </Link>
                   ))}
                 </div>
