@@ -62,11 +62,27 @@ describe("five ranked suggestions", () => {
     expect(() => validateSeoChoices({ choices: titles.slice(0, 4) }, "title")).toThrow("five suggestions");
     expect(() => validateSeoChoices({ choices: Array(5).fill(titles[0]) }, "title")).toThrow("distinct");
   });
-  it.each(["title", "description"] as const)("corrects out-of-range %s suggestions before returning them", async (field) => {
+  it.each(["title", "description"] as const)("keeps valid %s suggestions and only replaces the one outside the limits", async (field) => {
     const choices = field === "title" ? titles : descriptions;
-    const complete = vi.fn().mockResolvedValueOnce(JSON.stringify({ choices: ["Short", ...choices.slice(1)] })).mockResolvedValueOnce(JSON.stringify({ choices }));
-    expect(await generateValidatedSeoChoices({ title: "Road repairs", excerpt: "", body: "", field }, complete)).toEqual({ choices });
+    const complete = vi.fn().mockResolvedValueOnce(JSON.stringify({ choices: [choices[0], "Short", ...choices.slice(2)] })).mockResolvedValueOnce(JSON.stringify({ choices: [choices[0], choices[1], "x".repeat(200), "Short", choices[2]] }));
+    expect(await generateValidatedSeoChoices({ title: "Road repairs", excerpt: "", body: "", field }, complete)).toEqual({ choices: [choices[0], choices[2], choices[3], choices[4], choices[1]] });
     expect(complete).toHaveBeenCalledTimes(2);
+    const retry = complete.mock.calls[1][0].at(-1).content;
+    expect(retry).toContain(`"Short" has 5 characters, ${field === "title" ? 25 : 115} too few`);
+    expect(retry).toContain("1 more is needed");
+  });
+  it("succeeds when every try has one bad suggestion, as long as five good ones add up", async () => {
+    const complete = vi.fn()
+      .mockResolvedValueOnce(JSON.stringify({ choices: [titles[0], titles[1], "Short", "x".repeat(61), titles[0]] }))
+      .mockResolvedValueOnce(JSON.stringify({ choices: [titles[2], "Short", "Short", "Short", "Short"] }))
+      .mockResolvedValueOnce(JSON.stringify({ choices: [titles[3], titles[4], "Short", "Short", "Short"] }));
+    expect(await generateValidatedSeoChoices({ title: "Road repairs", excerpt: "", body: "", field: "title" }, complete)).toEqual({ choices: titles });
+    expect(complete).toHaveBeenCalledTimes(3);
+  });
+  it("stops after four tries and never returns text outside the limits", async () => {
+    const complete = vi.fn().mockResolvedValue(JSON.stringify({ choices: [titles[0], "Short", "x".repeat(61), titles[0], "Short"] }));
+    await expect(generateValidatedSeoChoices({ title: "Road repairs", excerpt: "", body: "", field: "title" }, complete)).rejects.toThrow("character limits");
+    expect(complete).toHaveBeenCalledTimes(4);
   });
   it("does not replay unknown outcomes", async () => {
     const complete = vi.fn().mockRejectedValue(new Error("Unknown outcome"));
