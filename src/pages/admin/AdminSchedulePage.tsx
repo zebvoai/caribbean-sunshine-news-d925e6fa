@@ -37,7 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
-import SocialEmbedsEditor, { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
+import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 
 type View = "list" | "create";
 
@@ -307,11 +307,6 @@ const AdminSchedulePage = () => {
             )}
           </div>
 
-          {/* Cover Image */}
-          <Section title="Cover Image">
-            <ImageUploader imageUrl={coverImageUrl} imageAlt={coverImageAlt} onImageUrlChange={setCoverImageUrl} onImageAltChange={setCoverImageAlt} />
-          </Section>
-
           {/* Article Details */}
           <Section title="Article Details">
             <div>
@@ -336,6 +331,11 @@ const AdminSchedulePage = () => {
               <label className={LABEL_CLASSES}>Article Body *</label>
               <RichTextEditor value={body} onChange={setBody} />
             </div>
+          </Section>
+
+          {/* Cover Image */}
+          <Section title="Cover Image">
+            <ImageUploader imageUrl={coverImageUrl} imageAlt={coverImageAlt} onImageUrlChange={setCoverImageUrl} onImageAltChange={setCoverImageAlt} />
           </Section>
 
           {/* Author & Categories */}
@@ -381,11 +381,6 @@ const AdminSchedulePage = () => {
                 {availableTags.length === 0 && <p className="text-xs text-muted-foreground">No tags created yet.</p>}
               </div>
             </div>
-          </Section>
-
-          {/* Social Embeds */}
-          <Section title="Social Media Embeds" collapsible>
-            <SocialEmbedsEditor embeds={socialEmbeds} onChange={setSocialEmbeds} />
           </Section>
 
           {/* SEO */}

@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
-import SocialEmbedsEditor, { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
+import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, History, Sparkles } from "lucide-react";
 import SeoCharCount from "@/components/admin/SeoCharCount";
 import { cn } from "@/lib/utils";
@@ -296,16 +296,6 @@ const CreateArticlePage = () => {
       </div>
 
       <form className="space-y-7" onSubmit={(e) => e.preventDefault()}>
-        {/* Cover Image */}
-        <Section title="Cover Image">
-          <ImageUploader
-            imageUrl={coverImageUrl}
-            imageAlt={coverImageAlt}
-            onImageUrlChange={setCoverImageUrl}
-            onImageAltChange={setCoverImageAlt}
-          />
-        </Section>
-
         {/* Article Details */}
         <Section title="Article Details">
           <div>
@@ -412,6 +402,16 @@ const CreateArticlePage = () => {
           </div>
         </Section>
 
+        {/* Cover Image */}
+        <Section title="Cover Image">
+          <ImageUploader
+            imageUrl={coverImageUrl}
+            imageAlt={coverImageAlt}
+            onImageUrlChange={setCoverImageUrl}
+            onImageAltChange={setCoverImageAlt}
+          />
+        </Section>
+
         {/* Author & Categories */}
         <Section title="Author & Categories">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -495,11 +495,6 @@ const CreateArticlePage = () => {
               )}
             </div>
           </div>
-        </Section>
-
-        {/* Social Embeds */}
-        <Section title="Social Media Embeds" collapsible>
-          <SocialEmbedsEditor embeds={socialEmbeds} onChange={setSocialEmbeds} />
         </Section>
 
         {/* Publishing Options */}

@@ -25,3 +25,8 @@
 - [x] Add independent publish-once X sharing to article and live-entry publication paths.
 - [x] Show X outcomes in Admin; 94 tests passed, browser status check passed, both publishing functions deployed.
 - [ ] Confirm the first real X post after an actual publication (no unsolicited test posts).
+
+# Article form layout
+- [x] Move Cover Image below Article Body on create, edit and schedule forms.
+- [x] Remove the separate Social Media Embeds panel while preserving stored embeds.
+- [x] Verified all three forms in the preview, including the inline Embed dialog.
