@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, Node, mergeAttributes } from "@tiptap/react";
+import { createPortal } from "react-dom";
 import { encodeEmbedCode } from "@/lib/embedCode";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -67,6 +68,12 @@ interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+}
+
+export function clickedWordRange(text: string, offset: number) {
+  const before = text.slice(0, offset).match(/[^\s]+$/)?.[0].length || 0;
+  const after = text.slice(offset).match(/^[^\s]+/)?.[0].length || 0;
+  return { from: offset - before, to: offset + after };
 }
 
 /** Links the editor added to the article body, in reading order. */
@@ -137,6 +144,41 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
 
   const editorFrame = useRef<HTMLDivElement>(null);
   const [toolbarTop, setToolbarTop] = useState(0);
+  const linkBarRef = useRef<HTMLDivElement>(null);
+  const [linkPosition, setLinkPosition] = useState<{ left: number; top: number } | null>(null);
+
+  useEffect(() => {
+    if (!editor) return;
+    const update = () => {
+      const { empty, $from, from, to } = editor.state.selection;
+      const inMenu = linkBarRef.current?.contains(document.activeElement);
+      const eligible = !empty || ($from.parent.isTextblock && (editor.isActive("link") || /\S/.test($from.parent.textContent.charAt($from.parentOffset))));
+      if ((!editor.isFocused && !inMenu && !showLinkBar) || (!eligible && !showLinkBar)) { setLinkPosition(null); return; }
+      const start = editor.view.coordsAtPos(from);
+      const end = editor.view.coordsAtPos(to);
+      const width = showLinkBar ? Math.min(440, window.innerWidth - 32) : 180;
+      const top = Math.min(end.bottom + 8, window.innerHeight - (showLinkBar ? 150 : 60));
+      if (end.bottom < 0 || start.top > window.innerHeight) { setLinkPosition(null); return; }
+      setLinkPosition({ left: Math.max(16, Math.min(start.left, window.innerWidth - width - 16)), top: Math.max(8, top) });
+    };
+    const outside = (event: PointerEvent) => {
+      if (linkBarRef.current?.contains(event.target as globalThis.Node) || editor.view.dom.contains(event.target as globalThis.Node)) return;
+      setShowLinkBar(false);
+      setLinkPosition(null);
+    };
+    editor.on("selectionUpdate", update);
+    editor.on("focus", update);
+    editor.on("blur", update);
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    document.addEventListener("pointerdown", outside);
+    update();
+    return () => {
+      editor.off("selectionUpdate", update); editor.off("focus", update); editor.off("blur", update);
+      window.removeEventListener("scroll", update, true); window.removeEventListener("resize", update);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [editor, showLinkBar]);
 
   useEffect(() => {
     const actions = editorFrame.current?.closest("main")?.querySelector<HTMLElement>("[data-article-actions]");
@@ -158,6 +200,14 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
   const canLink = onLink || !editor.state.selection.empty;
 
   const openLinkBar = () => {
+    // A caret inside a word links that word; explicit selections remain unchanged.
+    if (editor.state.selection.empty && !editor.isActive("link")) {
+      const { $from } = editor.state.selection;
+      const text = $from.parent.textContent;
+      const offset = $from.parentOffset;
+      const range = clickedWordRange(text, offset);
+      if (range.to > range.from) editor.commands.setTextSelection({ from: $from.pos - offset + range.from, to: $from.pos - offset + range.to });
+    }
     setLinkUrl(editor.getAttributes("link").href || "");
     setShowLinkBar(true);
   };
@@ -316,12 +366,19 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
         </ToolbarButton>
       </div>
 
-      {/* Link bar */}
-      {showLinkBar && (
-        <div className="border-b border-border bg-muted/10 p-3 space-y-2">
+      {/* Link-only controls stay beside the text, not in a formatting menu. */}
+      {linkPosition && createPortal(
+        <div ref={linkBarRef} role="toolbar" aria-label="Article link controls" style={{ position: "fixed", ...linkPosition, width: showLinkBar ? Math.min(440, window.innerWidth - 32) : undefined }} className="z-50 max-w-[calc(100vw-32px)] rounded-xl border border-border bg-card p-2 shadow-lg">
+        {!showLinkBar ? (
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openLinkBar} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:bg-muted">
+            <LinkIcon className="h-4 w-4" />{onLink ? "Edit backlink" : "Add backlink"}
+          </button>
+        ) : (
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="url"
+              autoFocus
               aria-label="Link address"
               value={linkUrl}
               onChange={(e) => setLinkUrl(e.target.value)}
@@ -330,9 +387,10 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
                   e.preventDefault();
                   applyLink();
                 }
+                if (e.key === "Escape") { setShowLinkBar(false); editor.commands.focus(); }
               }}
               placeholder="https://www.dominicanews.dm/news/..."
-              className="flex-1 min-w-[14rem] border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="w-60 max-w-full border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
             <button
               type="button"
@@ -363,7 +421,9 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
             <p className="text-xs text-muted-foreground">Select the words you want to link first.</p>
           )}
         </div>
-      )}
+        )}
+        </div>
+      , document.body)}
 
       {/* Embed insertion dialog */}
       {showEmbedDialog && (

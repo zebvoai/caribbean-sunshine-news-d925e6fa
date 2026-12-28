@@ -73,3 +73,8 @@
 - [x] Add per-article password confirmation to New and Edit Article.
 - [x] Preserve long headlines when saved/reopened while retaining short search titles.
 - [x] Verify dialog success/error responses, article isolation and saved payload with mocked requests; deployed verification, real password response not exercised.
+
+# Nearby links and preview placement
+- [x] Add link-only floating controls to shared CMS editor; verified New/Edit and phone, read schedule/pages/live consumers.
+- [x] Move previews below Publishing Options in both article forms; verified in the browser.
+- [x] Show the Facebook caption in the mockup, matching the existing post content; verified without sending posts.
