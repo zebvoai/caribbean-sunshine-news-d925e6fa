@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useEditor, EditorContent, Node, mergeAttributes } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import { encodeEmbedCode } from "@/lib/embedCode";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -423,6 +424,27 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
       )}
 
       {/* Editor */}
+      <BubbleMenu
+        editor={editor}
+        appendTo={() => document.body}
+        updateDelay={0}
+        options={{ placement: "top", offset: 8, flip: true, shift: { padding: 8 } }}
+        role="toolbar"
+        aria-label="Selection formatting"
+        className="flex flex-wrap items-center gap-0.5 max-w-[calc(100vw-16px)] rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+      >
+        <ToolbarButton title="Bold" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><Bold className="h-4 w-4" /></ToolbarButton>
+        <ToolbarButton title="Italic" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic className="h-4 w-4" /></ToolbarButton>
+        <ToolbarButton title="Strikethrough" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough className="h-4 w-4" /></ToolbarButton>
+        <ToolbarButton title="Inline Code" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}><Code className="h-4 w-4" /></ToolbarButton>
+        <span className="mx-1 h-5 w-px bg-border" />
+        <ToolbarButton title="Heading 2" active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 className="h-4 w-4" /></ToolbarButton>
+        <ToolbarButton title="Bullet List" active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}><List className="h-4 w-4" /></ToolbarButton>
+        <ToolbarButton title="Blockquote" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote className="h-4 w-4" /></ToolbarButton>
+        <span className="mx-1 h-5 w-px bg-border" />
+        <ToolbarButton title="Add or edit link" active={onLink || showLinkBar} onClick={openLinkBar}><LinkIcon className="h-4 w-4" /></ToolbarButton>
+        <ToolbarButton title="Remove link" onClick={removeLink}><Unlink className="h-4 w-4" /></ToolbarButton>
+      </BubbleMenu>
       <EditorContent
         editor={editor}
         className="prose prose-sm max-w-none p-4 min-h-[300px] focus-within:outline-none [&_.ProseMirror]:outline-none [&_.ProseMirror_a]:text-primary [&_.ProseMirror_a]:font-semibold [&_.ProseMirror_a]:underline [&_.ProseMirror_a]:decoration-2 [&_.ProseMirror_a]:underline-offset-2 [&_.ProseMirror_a]:bg-primary/10 [&_.ProseMirror_a]:rounded [&_.ProseMirror_a]:px-0.5 [&_.ProseMirror]:min-h-[280px] [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-muted-foreground [&_.ProseMirror_p.is-editor-empty:first-child::before]:float-left [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none"
