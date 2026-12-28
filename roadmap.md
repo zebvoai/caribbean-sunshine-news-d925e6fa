@@ -63,3 +63,8 @@
 - [x] Remove floating selection formatting while keeping the main toolbar.
 - [x] Inspect the supplied recording and resolve its demonstrated issue.
 - [x] Improve preview realism with correct platform typography, colours and desktop/phone sizing.
+
+# Consistent article editing
+- [x] Align Edit Article with New Article layout, sticky actions and shared form styling.
+- [x] Keep existing editing, social choices, scheduling and stored values unchanged.
+- [x] Verify desktop and phone editing, previews, discard and save payload without real writes.

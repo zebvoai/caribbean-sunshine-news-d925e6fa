@@ -1,89 +1,19 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
 import DiscardArticleChanges from "@/components/admin/DiscardArticleChanges";
 import ArticleSocialOptions, { defaultSocialPlan } from "@/components/admin/ArticleSocialOptions";
 import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
-import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, ArrowLeft, History, Sparkles } from "lucide-react";
+import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, ArrowLeft, History, Sparkles, FileText, Image as ImageIcon, Users, Settings2, Search, PenLine } from "lucide-react";
+import { ArticleSection as Section, ArticleToggle as Toggle, LABEL_CLASSES, INPUT_CLASSES } from "@/components/admin/ArticleFormParts";
+import ArticlePreviews from "@/components/admin/ArticlePreviews";
 import SeoCharCount from "@/components/admin/SeoCharCount";
 import SeoSuggestions from "@/components/admin/SeoSuggestions";
 import { useSeoGenerator } from "@/hooks/useSeoGenerator";
 import { cn } from "@/lib/utils";
 import { mongoApi, MongoCategory, MongoAuthor, MongoTag } from "@/lib/mongoApi";
-
-const SECTION_CLASSES = "bg-card border border-border rounded-xl p-6 space-y-4";
-const LABEL_CLASSES = "block text-sm font-semibold text-foreground mb-1.5";
-const INPUT_CLASSES =
-  "w-full border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-background";
-
-const Section = ({
-  title,
-  children,
-  collapsible = false,
-}: {
-  title: string;
-  children: React.ReactNode;
-  collapsible?: boolean;
-}) => {
-  const [open, setOpen] = useState(true);
-  return (
-    <div className={SECTION_CLASSES}>
-      <div className="flex items-center justify-between">
-        <h3 className="text-base font-heading font-bold text-foreground">{title}</h3>
-        {collapsible && (
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
-        )}
-      </div>
-      {open && <div className="space-y-4">{children}</div>}
-    </div>
-  );
-};
-
-const Toggle = ({
-  checked,
-  onChange,
-  label,
-  icon: Icon,
-  colorClass = "bg-primary",
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-  icon: React.ElementType;
-  colorClass?: string;
-}) => (
-  <label className="flex items-center justify-between gap-3 cursor-pointer py-2">
-    <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-      <Icon className="h-4 w-4 text-muted-foreground" />
-      {label}
-    </span>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative w-10 h-6 rounded-full transition-colors",
-        checked ? colorClass : "bg-muted"
-      )}
-    >
-      <span
-        className={cn(
-          "absolute left-0 top-1 w-4 h-4 bg-white rounded-full shadow transition-transform",
-          checked ? "translate-x-5" : "translate-x-1"
-        )}
-      />
-    </button>
-  </label>
-);
 
 const generateSlugLocal = (text: string) =>
   text.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_]+/g, "-").replace(/-+/g, "-").substring(0, 80);
@@ -310,7 +240,7 @@ const EditArticlePage = () => {
 
   if (loadingArticle) {
     return (
-      <div className="p-6 max-w-4xl">
+      <div className="mx-auto max-w-[1440px] p-4 sm:p-7">
         <div className="flex items-center gap-3 mb-6">
           <div className="h-8 w-32 bg-muted animate-pulse rounded" />
         </div>
@@ -324,22 +254,42 @@ const EditArticlePage = () => {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-4xl">
-      <div className="mb-6">
-        <button
-          onClick={() => navigate("/admin/articles")}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-3 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Articles
-        </button>
-        <div className="mb-4 flex justify-end"><DiscardArticleChanges disabled={saving || publishing} /></div>
-        <h1 className="text-2xl font-heading font-bold text-foreground">Edit Article</h1>
-        <p className="text-sm text-muted-foreground mt-1">Update all details below. Fields marked * are required.</p>
+    <div className="mx-auto max-w-[1440px] px-4 pb-12 sm:px-7 lg:px-8">
+      <div data-article-actions className="sticky top-0 z-20 -mx-4 mb-7 border-b border-border/60 bg-background/95 px-4 py-4 backdrop-blur-xl sm:-mx-7 sm:px-7 lg:-mx-8 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link to="/admin/articles" aria-label="Back to articles" className="rounded-xl border border-border bg-card p-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><ArrowLeft className="h-4 w-4" /></Link>
+            <div>
+              <div className="flex items-center gap-2.5"><h1 className="text-xl font-heading font-bold tracking-tight text-foreground">Edit Article</h1><span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Editing</span></div>
+              <p className="mt-0.5 text-xs text-muted-foreground">Update your story. Changes are not saved automatically.</p>
+            </div>
+          </div>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <DiscardArticleChanges disabled={saving || publishing} />
+            <button type="button" onClick={handleSaveDraft} disabled={saving}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-muted disabled:opacity-60 sm:flex-none">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save as Draft
+            </button>
+            <button type="button" onClick={handlePublish} disabled={publishing}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-60 sm:flex-none">
+              {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Update & Publish
+            </button>
+          </div>
+        </div>
       </div>
 
-      <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
+      <nav aria-label="Article sections" className="mb-6 flex flex-wrap items-center gap-2">
+        {[{ id: "article-details", label: "Write story", icon: PenLine }, { id: "cover-image", label: "Cover image", icon: ImageIcon }, { id: "article-organize", label: "Organize", icon: Users }, { id: "article-publishing", label: "Publishing", icon: Settings2 }].map(({ id, label, icon: Icon }, i) => (
+          <button key={id} type="button" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="flex items-center gap-2 rounded-full border border-border/60 bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary">
+            <Icon className="h-3.5 w-3.5" /><span>{label}</span><span className="ml-1 text-[10px] text-muted-foreground/60">0{i + 1}</span>
+          </button>
+        ))}
+      </nav>
+      <form className="grid items-start gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]" onSubmit={(e) => e.preventDefault()}>
+        <div className="min-w-0 space-y-6">
         {/* Article Details */}
-        <Section title="Article Details">
+        <Section title="Article Details" id="article-details" icon={PenLine} description="Start with a clear headline, then tell the story.">
           <div>
             <label className={LABEL_CLASSES}>
               Title & Meta Title *{" "}
@@ -347,10 +297,12 @@ const EditArticlePage = () => {
             </label>
             <input
               type="text"
+              aria-label="Title & Meta Title"
               value={title}
               onChange={(e) => setTitle(e.target.value.substring(0, 60))}
               placeholder="Enter article title (also used as SEO meta title)..."
-              className={INPUT_CLASSES}
+              className={`${INPUT_CLASSES} !text-lg font-semibold !bg-background !py-3.5`}
+              required
             />
             <div className="flex items-center justify-between mt-1.5">
               <p className="text-[11px] text-muted-foreground">Used as both the article headline and Google search title</p>
@@ -373,10 +325,12 @@ const EditArticlePage = () => {
             <div className="flex gap-2">
               <input
                 type="text"
+                aria-label="Slug"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder="article-slug"
                 className={`${INPUT_CLASSES} font-mono text-xs`}
+                required
               />
               <button
                 type="button"
@@ -398,11 +352,13 @@ const EditArticlePage = () => {
               <SeoCharCount value={excerpt} max={160} idealMin={120} idealMax={160} />
             </label>
             <textarea
+              aria-label="Excerpt & Meta Description"
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value.substring(0, 160))}
               placeholder="Brief summary (also used as SEO meta description)..."
               rows={3}
               className={INPUT_CLASSES}
+              required
             />
             <div className="flex items-center justify-between mt-1.5">
               <p className="text-[11px] text-muted-foreground">Used as both the article summary and Google search description</p>
@@ -420,14 +376,16 @@ const EditArticlePage = () => {
             <SeoSuggestions choices={descriptionChoices} value={excerpt} onSelect={setExcerpt} field="description" />
           </div>
 
+        </Section>
+
+        <Section title="Article Body" icon={FileText} description="Select text to format it. Use Embed to insert media anywhere.">
           <div>
-            <label className={LABEL_CLASSES}>Article Body *</label>
             <RichTextEditor value={body} onChange={setBody} />
           </div>
         </Section>
 
         {/* Cover Image */}
-        <Section title="Cover Image">
+        <Section title="Cover Image" id="cover-image" icon={ImageIcon} description="Choose the image readers see with your story.">
           <ImageUploader
             imageUrl={coverImageUrl}
             imageAlt={coverImageAlt}
@@ -436,9 +394,11 @@ const EditArticlePage = () => {
           />
         </Section>
 
+        </div>
+        <aside aria-label="Article settings" className="min-w-0 space-y-6">
         {/* Author & Categories */}
-        <Section title="Author & Categories">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Section title="Author & Categories" id="article-organize" icon={Users} description="Give your story a byline and a home." collapsible>
+          <div className="grid grid-cols-1 gap-4">
             <div>
               <label className={LABEL_CLASSES}>Author</label>
               <div className="relative">
@@ -450,7 +410,9 @@ const EditArticlePage = () => {
               >
                 <option value="">Select author...</option>
                 {authors.map((a) => (
-                  <option key={a.id} value={a.id}>{a.full_name}</option>
+                  <option key={a.id} value={a.id}>
+                    {a.full_name}
+                  </option>
                 ))}
               </select>
                 <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -482,6 +444,7 @@ const EditArticlePage = () => {
                 <button
                   key={c.id}
                   type="button"
+                  aria-pressed={additionalCategories.includes(c.id)}
                   onClick={() => toggleAdditionalCategory(c.id)}
                   className={cn(
                     "px-3 py-1 rounded-full text-sm font-medium border transition-colors",
@@ -504,6 +467,7 @@ const EditArticlePage = () => {
                 <button
                   key={t.id}
                   type="button"
+                  aria-pressed={selectedTags.includes(t.slug)}
                   onClick={() =>
                     setSelectedTags((prev) =>
                       prev.includes(t.slug) ? prev.filter((s) => s !== t.slug) : [...prev, t.slug]
@@ -528,7 +492,7 @@ const EditArticlePage = () => {
         </Section>
 
         {/* Publishing Options */}
-        <Section title="Publishing Options">
+        <Section title="Publishing Options" id="article-publishing" icon={Settings2} description="Control how and when your story appears." collapsible>
           <ArticleSocialOptions value={socialPlan} onChange={setSocialPlan} facebookLocked={facebookLocked} twitterLocked={twitterLocked} />
           <div className="divide-y divide-border">
             <Toggle checked={isPinned} onChange={setIsPinned} label="Pin Article" icon={Pin} />
@@ -536,10 +500,12 @@ const EditArticlePage = () => {
             <Toggle checked={isBreaking} onChange={setIsBreaking} label="Breaking News" icon={Zap} colorClass="bg-destructive" />
           </div>
 
-          <div>
-            <label className={LABEL_CLASSES}>Schedule for Later</label>
+          <details className="rounded-xl border border-border/60 p-4">
+            <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><Clock className="h-4 w-4 text-primary" />Schedule for Later</summary>
+            <div className="mt-3">
             <input
               type="datetime-local"
+              aria-label="Schedule for Later"
               value={scheduledFor}
               onChange={(e) => setScheduledFor(e.target.value)}
               min={new Date().toISOString().slice(0, 16)}
@@ -548,68 +514,45 @@ const EditArticlePage = () => {
             <p className="text-[11px] text-muted-foreground/60 mt-1.5 font-body">
               Times are in Dominica time (AST, UTC-4)
             </p>
-          </div>
+            <button type="button" onClick={handleSchedule} disabled={scheduling || !scheduledFor} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+              {scheduling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}Schedule
+            </button>
+            </div>
+          </details>
 
           {/* Backdate Publishing */}
-          <div className="border border-border rounded-xl p-4 bg-muted/10">
-            <label className={LABEL_CLASSES}>
-              <span className="flex items-center gap-2">
+          <details className="border border-border/60 rounded-xl p-4 bg-muted/10">
+            <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
                 <History className="h-4 w-4 text-muted-foreground" />
                 Backdate Publish
-              </span>
-            </label>
+            </summary>
+            <div className="mt-3">
             <p className="text-[11px] text-muted-foreground/60 mb-2 font-body">Publish with a past date so the article appears as if it was posted earlier.</p>
             <input
               type="datetime-local"
+              aria-label="Backdate Publish"
               value={backdateAt}
               onChange={(e) => setBackdateAt(e.target.value)}
               max={new Date().toISOString().slice(0, 16)}
               className={INPUT_CLASSES}
             />
-          </div>
-
-          <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              disabled={saving}
-              className="flex items-center gap-2 px-5 py-2.5 border border-border rounded-lg text-sm font-semibold hover:bg-muted transition-colors disabled:opacity-60"
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              Save as Draft
+            <button type="button" onClick={handleBackdatePublish} disabled={backdating || !backdateAt} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-50">
+              {backdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <History className="h-4 w-4" />}Publish (Backdated)
             </button>
-
-            <button
-              type="button"
-              onClick={handlePublish}
-              disabled={publishing}
-              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-60"
-            >
-              {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Update & Publish
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSchedule}
-              disabled={scheduling || !scheduledFor}
-              className="flex items-center gap-2 px-5 py-2.5 bg-secondary text-secondary-foreground rounded-lg text-sm font-semibold hover:bg-secondary/90 transition-colors disabled:opacity-60"
-            >
-              {scheduling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}
-              Schedule
-            </button>
-
-            <button
-              type="button"
-              onClick={handleBackdatePublish}
-              disabled={backdating || !backdateAt}
-              className="flex items-center gap-2 px-5 py-2.5 bg-accent text-accent-foreground rounded-lg text-sm font-semibold hover:bg-accent/90 transition-colors disabled:opacity-60"
-            >
-              {backdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <History className="h-4 w-4" />}
-              Publish (Backdated)
-            </button>
-          </div>
+            </div>
+          </details>
         </Section>
+
+        </aside>
+        <div className="min-w-0 space-y-6 min-[1100px]:col-span-2">
+        <Section title="Search & Social Previews" icon={Search} description="See your story on search and social, before publishing.">
+          <ArticlePreviews title={title} excerpt={excerpt} slug={slug} image={coverImageUrl} />
+        </Section>
+        <div className="rounded-2xl border border-primary/15 bg-primary/5 p-5">
+          <p className="flex items-center gap-2 text-xs font-semibold text-primary"><PenLine className="h-4 w-4" /> Before you publish</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Check your facts, credit your sources, and describe the cover image. Required fields are marked *.</p>
+        </div>
+        </div>
       </form>
     </div>
   );
