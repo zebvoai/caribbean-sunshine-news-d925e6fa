@@ -9,6 +9,8 @@ import ArticleSocialOptions, { defaultSocialPlan } from "@/components/admin/Arti
 import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, History, Sparkles, ArrowLeft, FileText, Image as ImageIcon, Users, Settings2, Search, PenLine } from "lucide-react";
 import { ArticleSection as Section, ArticleToggle as Toggle, LABEL_CLASSES, INPUT_CLASSES } from "@/components/admin/ArticleFormParts";
+import LongHeadlineOption from "@/components/admin/LongHeadlineOption";
+import { headlineLimit, headlineFits } from "@/lib/headlineLimits";
 import SeoCharCount from "@/components/admin/SeoCharCount";
 import SeoSuggestions from "@/components/admin/SeoSuggestions";
 import ArticlePreviews from "@/components/admin/ArticlePreviews";
@@ -35,6 +37,7 @@ const CreateArticlePage = () => {
 
   // Form state
   const [title, setTitle] = useState("");
+  const [longHeadline, setLongHeadline] = useState(false);
   const [slug, setSlug] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [body, setBody] = useState("");
@@ -115,7 +118,7 @@ const CreateArticlePage = () => {
   ): Promise<string | null> => {
     if (!title.trim()) { toast.error("Title is required"); return null; }
     if (title.trim().length < 30) { toast.error("Title must be at least 30 characters"); return null; }
-    if (title.trim().length > 60) { toast.error("Title must be at most 60 characters"); return null; }
+    if (!headlineFits(title, longHeadline)) { toast.error(`Title must be at most ${headlineLimit(longHeadline)} characters`); return null; }
     if (!slug.trim()) { toast.error("Slug is required"); return null; }
     if (!excerpt.trim()) { toast.error("Excerpt is required"); return null; }
     if (excerpt.trim().length < 120) { toast.error("Excerpt must be at least 120 characters — Google favours 140–160 for meta description"); return null; }
@@ -265,13 +268,13 @@ const CreateArticlePage = () => {
           <div>
             <label className={LABEL_CLASSES}>
               Title & Meta Title *{" "}
-              <SeoCharCount value={title} max={60} idealMin={30} idealMax={60} />
+              <SeoCharCount value={title} max={headlineLimit(longHeadline)} idealMin={30} idealMax={60} />
             </label>
             <input
               type="text"
               aria-label="Title & Meta Title"
               value={title}
-              onChange={(e) => setTitle(e.target.value.substring(0, 60))}
+              onChange={(e) => setTitle(e.target.value.substring(0, headlineLimit(longHeadline)))}
               onBlur={handleTitleBlur}
               placeholder="Enter article title (also used as SEO meta title)..."
               className={`${INPUT_CLASSES} !text-lg font-semibold !bg-background !py-3.5`}
@@ -290,6 +293,7 @@ const CreateArticlePage = () => {
                 {generatingTitle ? "Generating…" : "Auto-generate"}
               </button>
             </div>
+            <LongHeadlineOption unlocked={longHeadline} onUnlock={() => setLongHeadline(true)} />
             <SeoSuggestions choices={titleChoices} value={title} onSelect={setTitle} field="headline" />
           </div>
 

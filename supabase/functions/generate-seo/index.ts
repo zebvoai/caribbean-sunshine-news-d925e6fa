@@ -1,6 +1,7 @@
 import { corsHeaders as baseCors } from "npm:@supabase/supabase-js@2/cors";
 import { streamChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@0.4.1";
 import type {} from "../_shared/ai-gateway/models.d.ts";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "npm:zod@3.25.76";
 import { MongoClient } from "npm:mongodb@6";
 import { plainArticleText, generateValidatedSeoChoices } from "../_shared/seoGeneration.ts";
@@ -9,6 +10,7 @@ import { issueAiSession, matchesPassword, verifyAiSession } from "./access.ts";
 const corsHeaders = { ...baseCors, "Access-Control-Allow-Headers": `${baseCors["Access-Control-Allow-Headers"]}, x-cms-ai-token`, "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const unlockInput = z.object({ action: z.literal("unlock"), password: z.string().min(1).max(512) }).strict();
+const headlineInput = z.object({ action: z.literal("unlock-headline"), password: z.string().min(1).max(512) }).strict();
 const generateInput = z.object({ action: z.literal("generate").default("generate"), field: z.enum(["title", "description"]).default("title"), title: z.string().max(1000).default(""), excerpt: z.string().max(5000).default(""), body: z.string().max(200000).default("") }).strict();
 let client: Promise<MongoClient> | undefined;
 async function attemptsCollection() {
@@ -46,6 +48,15 @@ Deno.serve(async (req) => {
       return json({ token: issueAiSession(password, sessionSecret) });
     }
     if (!verifyAiSession(req.headers.get("x-cms-ai-token") || "", password, sessionSecret)) return json({ error: "Confirm your existing admin password to use AI.", code: "auth_required" }, 401);
+    if (raw?.action === "unlock-headline") {
+      const input = headlineInput.safeParse(raw);
+      if (!input.success) return json({ error: "Enter the headline password." }, 400);
+      const expected = Deno.env.get("LONG_HEADLINE_PASSWORD") || "";
+      if (!expected) return json({ error: "Headline password is not configured." }, 503);
+      const digest = (value: string) => createHash("sha256").update(value).digest();
+      if (!timingSafeEqual(digest(input.data.password), digest(expected))) return json({ error: "Incorrect headline password." }, 403);
+      return json({ unlocked: true });
+    }
     const parsed = generateInput.safeParse(raw);
     if (!parsed.success) return json({ error: "Article text is missing or too long." }, 400);
     const input = parsed.data;

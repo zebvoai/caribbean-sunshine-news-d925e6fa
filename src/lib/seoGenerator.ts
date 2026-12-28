@@ -29,3 +29,10 @@ export async function generateArticleSeo(input: SeoInput, token: string) {
     throw error;
   }
 }
+
+export async function unlockLongHeadline(password: string) {
+  const token = sessionStorage.getItem(AI_SESSION_KEY);
+  if (!token) throw new Error("Sign out and back in to verify your CMS access. Your text has been kept.");
+  const data = await callGenerator({ action: "unlock-headline", password }, token);
+  if (data.unlocked !== true) throw new Error("Headline verification did not complete.");
+}

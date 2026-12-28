@@ -9,6 +9,8 @@ import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, ArrowLeft, History, Sparkles, FileText, Image as ImageIcon, Users, Settings2, Search, PenLine } from "lucide-react";
 import { ArticleSection as Section, ArticleToggle as Toggle, LABEL_CLASSES, INPUT_CLASSES } from "@/components/admin/ArticleFormParts";
 import ArticlePreviews from "@/components/admin/ArticlePreviews";
+import LongHeadlineOption from "@/components/admin/LongHeadlineOption";
+import { headlineLimit, headlineFits } from "@/lib/headlineLimits";
 import SeoCharCount from "@/components/admin/SeoCharCount";
 import SeoSuggestions from "@/components/admin/SeoSuggestions";
 import { useSeoGenerator } from "@/hooks/useSeoGenerator";
@@ -31,6 +33,7 @@ const EditArticlePage = () => {
 
   // Form state
   const [title, setTitle] = useState("");
+  const [longHeadline, setLongHeadline] = useState(false);
   const [slug, setSlug] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [body, setBody] = useState("");
@@ -97,6 +100,7 @@ const EditArticlePage = () => {
 
   useEffect(() => {
     if (!id) return;
+    setLongHeadline(false);
     Promise.all([
       mongoApi.getArticleById(id),
       mongoApi.getCategories(),
@@ -111,6 +115,7 @@ const EditArticlePage = () => {
         setFacebookLocked(["posted", "scheduled", "sending", "unconfirmed"].includes(article.facebook_post?.status || ""));
         setTwitterLocked(["posted", "scheduled", "sending", "unconfirmed"].includes(article.twitter_post?.status || ""));
         setTitle(article.title || "");
+        setLongHeadline((article.title || "").length > 60);
         setSlug(article.slug || "");
         setExcerpt(article.excerpt || "");
         setBody(article.body || "");
@@ -166,7 +171,7 @@ const EditArticlePage = () => {
   const validate = () => {
     if (!title.trim()) { toast.error("Title is required"); return false; }
     if (title.trim().length < 30) { toast.error("Title must be at least 30 characters"); return false; }
-    if (title.trim().length > 60) { toast.error("Title must be at most 60 characters"); return false; }
+    if (!headlineFits(title, longHeadline)) { toast.error(`Title must be at most ${headlineLimit(longHeadline)} characters`); return false; }
     if (!slug.trim()) { toast.error("Slug is required"); return false; }
     if (!excerpt.trim()) { toast.error("Excerpt is required"); return false; }
     if (excerpt.trim().length < 120) { toast.error("Excerpt must be at least 120 characters — Google favours 140–160 for meta description"); return false; }
@@ -293,13 +298,13 @@ const EditArticlePage = () => {
           <div>
             <label className={LABEL_CLASSES}>
               Title & Meta Title *{" "}
-              <SeoCharCount value={title} max={60} idealMin={30} idealMax={60} />
+              <SeoCharCount value={title} max={headlineLimit(longHeadline)} idealMin={30} idealMax={60} />
             </label>
             <input
               type="text"
               aria-label="Title & Meta Title"
               value={title}
-              onChange={(e) => setTitle(e.target.value.substring(0, 60))}
+              onChange={(e) => setTitle(e.target.value.substring(0, headlineLimit(longHeadline)))}
               placeholder="Enter article title (also used as SEO meta title)..."
               className={`${INPUT_CLASSES} !text-lg font-semibold !bg-background !py-3.5`}
               required
@@ -317,6 +322,7 @@ const EditArticlePage = () => {
                 {generatingTitle ? "Generating…" : "Auto-generate"}
               </button>
             </div>
+            <LongHeadlineOption unlocked={longHeadline} onUnlock={() => setLongHeadline(true)} />
             <SeoSuggestions choices={titleChoices} value={title} onSelect={setTitle} field="headline" />
           </div>
 

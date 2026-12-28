@@ -68,3 +68,8 @@
 - [x] Align Edit Article with New Article layout, sticky actions and shared form styling.
 - [x] Keep existing editing, social choices, scheduling and stored values unchanged.
 - [x] Verify desktop and phone editing, previews, discard and save payload without real writes.
+
+# Long headline option
+- [x] Add per-article password confirmation to New and Edit Article.
+- [x] Preserve long headlines when saved/reopened while retaining short search titles.
+- [x] Verify dialog success/error responses, article isolation and saved payload with mocked requests; deployed verification, real password response not exercised.
