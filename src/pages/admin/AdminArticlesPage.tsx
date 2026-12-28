@@ -21,9 +21,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-const STATUS_TABS = ["published", "draft", "scheduled"] as const;
+import AdminBreakingNewsPage from "./AdminBreakingNewsPage";
+
+const STATUS_TABS = ["published", "draft", "scheduled", "breaking"] as const;
 type StatusTab = typeof STATUS_TABS[number];
-const TAB_LABELS: Record<StatusTab, string> = { published: "Published", draft: "Drafts", scheduled: "Scheduled" };
+const TAB_LABELS: Record<StatusTab, string> = { published: "Published", draft: "Drafts", scheduled: "Scheduled", breaking: "Breaking News" };
 const PAGE_SIZE = 50;
 
 const RowAction = ({ label, children }: { label: string; children: React.ReactElement }) => (
@@ -73,11 +75,12 @@ const AdminArticlesPage = () => {
     queryKey: listKey,
     queryFn: () =>
       mongoApi.getArticles({
-        status: activeTab,
+        status: activeTab === "breaking" ? "published" : activeTab,
         q: q || undefined,
         category_id: categoryId || undefined,
         limit: activeTab === "published" ? limit : 1000,
       }),
+    enabled: activeTab !== "breaking",
     placeholderData: keepPreviousData,
     staleTime: 15 * 1000,
   });
@@ -135,7 +138,7 @@ const AdminArticlesPage = () => {
     <AdminPage>
       <AdminPageHeader
         title="Articles"
-        description="Write, edit and manage every story on the site."
+        description="Write, edit and manage stories and breaking news in one place."
         icon={FileText}
         actions={
           <Link
@@ -150,7 +153,7 @@ const AdminArticlesPage = () => {
 
       {/* Tabs + filters */}
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div role="tablist" aria-label="Article status" className="flex w-full items-center gap-1 rounded-xl border border-border bg-card p-1 sm:w-fit">
+        <div role="tablist" aria-label="Article status" className="flex w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1 sm:w-fit">
           {STATUS_TABS.map((tab) => {
             const count = tabCount(tab);
             return (
@@ -176,7 +179,7 @@ const AdminArticlesPage = () => {
           })}
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {activeTab !== "breaking" && <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <AdminSearchInput value={searchText} onChange={setSearchText} placeholder="Search all headlines…" className="sm:w-64" />
           <Select value={categoryId || "all"} onValueChange={(v) => setParam("category", v === "all" ? "" : v)}>
             <SelectTrigger aria-label="Filter by category" className="h-10 w-full rounded-xl border-border bg-card font-body text-sm sm:w-44">
@@ -189,9 +192,10 @@ const AdminArticlesPage = () => {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </div>}
       </div>
 
+      {activeTab === "breaking" ? <AdminBreakingNewsPage embedded /> : <>
       {/* Result line */}
       {!isLoading && !isError && articles.length > 0 && (
         <p className="mb-3 flex items-center gap-2 font-body text-sm text-muted-foreground" aria-live="polite">
@@ -347,6 +351,8 @@ const AdminArticlesPage = () => {
           </button>
         </div>
       )}
+
+      </>}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent className="rounded-2xl">

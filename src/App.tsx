@@ -54,7 +54,6 @@ const EditArticlePage = A(() => import("./pages/admin/EditArticlePage"));
 const AdminAuthorsPage = A(() => import("./pages/admin/AdminAuthorsPage"));
 const AdminCategoriesPage = A(() => import("./pages/admin/AdminCategoriesPage"));
 const AdminPagesPage = A(() => import("./pages/admin/AdminPagesPage"));
-const AdminBreakingNewsPage = A(() => import("./pages/admin/AdminBreakingNewsPage"));
 const AdminAnalyticsPage = A(() => import("./pages/admin/AdminAnalyticsPage"));
 const AdminLiveUpdatesPage = A(() => import("./pages/admin/AdminLiveUpdatesPage"));
 const AdminSchedulePage = A(() => import("./pages/admin/AdminSchedulePage"));
@@ -105,7 +104,7 @@ const App = () => {
               <Route path="authors" element={<AdminAuthorsPage />} />
               <Route path="categories" element={<AdminCategoriesPage />} />
               <Route path="pages" element={<AdminPagesPage />} />
-              <Route path="breaking" element={<AdminBreakingNewsPage />} />
+              <Route path="breaking" element={<Navigate to="/admin/articles?status=breaking" replace />} />
               <Route path="tags" element={<Navigate to="/admin/articles" replace />} />
               <Route path="live" element={<AdminLiveUpdatesPage />} />
               <Route path="settings" element={<Navigate to="/admin/articles" replace />} />

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 
-const AdminBreakingNewsPage = () => {
+const AdminBreakingNewsPage = ({ embedded = false }: { embedded?: boolean }) => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -24,6 +24,8 @@ const AdminBreakingNewsPage = () => {
     onSuccess: () => {
       toast.success("Breaking news status updated");
       qc.invalidateQueries({ queryKey: ["admin-breaking-articles"] });
+      qc.invalidateQueries({ queryKey: ["admin-articles"] });
+      qc.invalidateQueries({ queryKey: ["articles"] });
     },
     onError: (e: any) => toast.error(e.message || "Failed to update"),
   });
@@ -33,8 +35,8 @@ const AdminBreakingNewsPage = () => {
   );
 
   return (
-    <div className="admin-page">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+    <div className={embedded ? "" : "admin-page"}>
+      {embedded ? <p className="mb-5 font-body text-sm text-muted-foreground">Stories shown in the breaking news ticker. Switch one off to remove it; use Edit to mark another story as breaking.</p> : <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="admin-title flex items-center gap-2.5">
             <Zap className="h-5 w-5 text-destructive" />
@@ -47,7 +49,7 @@ const AdminBreakingNewsPage = () => {
         <Button onClick={() => navigate("/admin/articles/create")} className="gap-2">
           <PlusCircle className="h-4 w-4" /> Create New Article
         </Button>
-      </div>
+      </div>}
 
       <div className="relative max-w-sm mb-5">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -113,6 +115,7 @@ const AdminBreakingNewsPage = () => {
                   <div className="flex items-center gap-2">
                     <label className="text-xs text-muted-foreground font-medium">Breaking</label>
                     <Switch
+                      aria-label={`Breaking news for "${article.title}"`}
                       checked={true}
                       onCheckedChange={() =>
                         toggleMutation.mutate({ id: article.id, is_breaking: false })

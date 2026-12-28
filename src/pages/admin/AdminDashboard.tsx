@@ -99,7 +99,7 @@ const AdminDashboard = () => {
   const quickActions = [
     { label: "Write a story", description: "Start a new article", icon: PenLine, to: "/admin/articles/create" },
     { label: "Go live", description: "Start or update live coverage", icon: Radio, to: "/admin/live" },
-    { label: "Breaking news", description: "Manage the ticker", icon: Zap, to: "/admin/breaking" },
+    { label: "Breaking news", description: "Manage the ticker", icon: Zap, to: "/admin/articles?status=breaking" },
     { label: "Schedule a story", description: "Publish automatically later", icon: Calendar, to: "/admin/schedule" },
   ];
 

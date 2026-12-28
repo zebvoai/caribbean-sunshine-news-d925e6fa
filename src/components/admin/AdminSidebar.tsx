@@ -7,7 +7,6 @@ import {
   Tag,
   Users,
   FileStack,
-  Zap,
   Radio,
   BarChart2,
   Calendar,
@@ -45,7 +44,6 @@ const mainNav: NavItem[] = [
 
 const contentNav: NavItem[] = [
   { title: "Live Updates", url: "/admin/live", icon: Radio, count: "live", countLabel: "live now" },
-  { title: "Breaking News", url: "/admin/breaking", icon: Zap },
   { title: "Schedule", url: "/admin/schedule", icon: Calendar, count: "scheduled", countLabel: "scheduled" },
   { title: "Pages", url: "/admin/pages", icon: FileStack },
 ];
