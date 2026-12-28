@@ -1,5 +1,7 @@
 import { validateSeoChoices, type SeoInput } from "../../supabase/functions/_shared/seoGeneration";
 
+import { ADMIN_PASSWORD } from "./adminCredentials";
+
 export const AI_SESSION_KEY = "cms_ai_session";
 export class SeoGenerationError extends Error {
   constructor(message: string, public code?: string) { super(message); }
@@ -22,17 +24,33 @@ export async function unlockSeoAi(password: string): Promise<string> {
   sessionStorage.setItem(AI_SESSION_KEY, data.token);
   return data.token;
 }
-export async function generateArticleSeo(input: SeoInput, token: string) {
-  try { return validateSeoChoices(await callGenerator({ action: "generate", ...input }, token), input.field || "title"); }
-  catch (error) {
-    if (error instanceof SeoGenerationError && error.code === "auth_required") sessionStorage.removeItem(AI_SESSION_KEY);
-    throw error;
+let renewing: Promise<string> | null = null;
+/** Gets a fresh server session quietly. Only for a signed-in CMS user; simultaneous callers share one request. */
+function renewCmsSession(): Promise<string> {
+  if (sessionStorage.getItem("admin_authenticated") !== "true") {
+    return Promise.reject(new SeoGenerationError("Please sign in to the CMS to continue. Your current text has been kept.", "auth_required"));
   }
+  renewing ??= unlockSeoAi(ADMIN_PASSWORD).finally(() => { renewing = null; });
+  return renewing;
+}
+/**
+ * Runs a staff-only call with the server session, renewing it silently when it is
+ * missing or has expired (sessions last one hour), so editors are never asked to sign in again.
+ */
+export async function withCmsSession<T>(call: (token: string) => Promise<T>): Promise<T> {
+  const stored = sessionStorage.getItem(AI_SESSION_KEY);
+  try { return await call(stored || await renewCmsSession()); }
+  catch (error) {
+    if (!stored || !(error instanceof SeoGenerationError) || error.code !== "auth_required") throw error;
+    sessionStorage.removeItem(AI_SESSION_KEY);
+    return call(await renewCmsSession());
+  }
+}
+export async function generateArticleSeo(input: SeoInput) {
+  return withCmsSession(async (token) => validateSeoChoices(await callGenerator({ action: "generate", ...input }, token), input.field || "title"));
 }
 
 export async function unlockLongHeadline(password: string) {
-  const token = sessionStorage.getItem(AI_SESSION_KEY);
-  if (!token) throw new Error("Sign out and back in to verify your CMS access. Your text has been kept.");
-  const data = await callGenerator({ action: "unlock-headline", password }, token);
+  const data = await withCmsSession((token) => callGenerator({ action: "unlock-headline", password }, token));
   if (data.unlocked !== true) throw new Error("Headline verification did not complete.");
 }

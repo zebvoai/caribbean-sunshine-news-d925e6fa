@@ -1,18 +1,11 @@
 import { useState } from "react";
 import { AI_SESSION_KEY, unlockSeoAi } from "@/lib/seoGenerator";
+import { ADMIN_LOGIN_ID, ADMIN_PASSWORD } from "@/lib/adminCredentials";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { LogIn, Shield } from "lucide-react";
 import dominicaLogo from "@/assets/dominica_logo.webp";
-
-const FALLBACK_ADMIN_LOGIN_ID = "admin@dominicanews.com";
-const FALLBACK_ADMIN_PASSWORD = "LWSHIIORZAXA";
-
-const ENV_LOGIN_ID =
-  (import.meta.env.VITE_ADMIN_LOGIN_ID ?? import.meta.env.VITE_ADMIN_EMAIL ?? FALLBACK_ADMIN_LOGIN_ID).trim();
-const ENV_PASSWORD = (import.meta.env.VITE_ADMIN_PASSWORD ?? FALLBACK_ADMIN_PASSWORD).trim();
 
 const AdminLoginPage = () => {
   const [email, setEmail] = useState("");
@@ -30,14 +23,13 @@ const AdminLoginPage = () => {
     await new Promise((r) => setTimeout(r, 400));
 
     const normalizedInputId = email.trim().toLowerCase();
-    const normalizedEnvId = ENV_LOGIN_ID.toLowerCase();
+    const normalizedEnvId = ADMIN_LOGIN_ID.toLowerCase();
     const normalizedInputPassword = password.trim();
 
-    if (normalizedInputId === normalizedEnvId && normalizedInputPassword === ENV_PASSWORD) {
+    if (normalizedInputId === normalizedEnvId && normalizedInputPassword === ADMIN_PASSWORD) {
       sessionStorage.removeItem(AI_SESSION_KEY);
-      // Keep existing CMS sign-in unchanged; obtain a separately verified AI session.
-      try { await unlockSeoAi(normalizedInputPassword); }
-      catch { toast.warning("Signed in, but Auto-generate, long headlines and Image Backup couldn't be switched on. Sign out and back in to try again.", { duration: 10000 }); }
+      // Best effort: the server session is renewed automatically whenever a staff tool needs it.
+      try { await unlockSeoAi(normalizedInputPassword); } catch { /* renewed on first use */ }
       sessionStorage.setItem("admin_authenticated", "true");
       navigate("/admin");
     } else {

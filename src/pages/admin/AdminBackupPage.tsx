@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AI_SESSION_KEY } from "@/lib/seoGenerator";
+import { SeoGenerationError, withCmsSession } from "@/lib/seoGenerator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, Play, RefreshCw, CheckCircle2, AlertTriangle, ImageIcon } from "lucide-react";
@@ -21,17 +21,22 @@ interface BackupJob {
 }
 
 async function callBackup(action: "status" | "preview" | "start") {
-  const token = sessionStorage.getItem(AI_SESSION_KEY);
-  if (!token) throw new Error("Sign out and back in to use Image Backup.");
-  const { data, error } = await supabase.functions.invoke("backup-images-job", {
-    body: { action },
-    headers: { "x-cms-ai-token": token },
+  // The server session is renewed automatically when it is missing or has expired.
+  return withCmsSession(async (token) => {
+    const { data, error } = await supabase.functions.invoke("backup-images-job", {
+      body: { action },
+      headers: { "x-cms-ai-token": token },
+    });
+    if (error) {
+      const context = (error as any).context;
+      const detail = await context?.json?.().catch(() => null);
+      throw new SeoGenerationError(
+        detail?.error || "Image Backup could not be reached. Try Refresh in a moment.",
+        context?.status === 401 ? "auth_required" : undefined,
+      );
+    }
+    return data;
   });
-  if (error) {
-    const detail = await (error as any).context?.json?.().catch(() => null);
-    throw new Error(detail?.error || "Image Backup could not be reached. Try Refresh in a moment.");
-  }
-  return data;
 }
 
 const AdminBackupPage = () => {
