@@ -412,26 +412,6 @@ const CreateArticlePage = () => {
             </div>
           </div>
 
-          <details className="rounded-xl border border-border/60 bg-muted/10 p-4">
-            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Advanced headline settings <span className="font-normal">· optional</span></summary>
-            <div className="mt-4">
-            <label className={LABEL_CLASSES}>
-              SEO H1 Override <span className="text-muted-foreground font-normal">(optional)</span>{" "}
-              <span className="text-[11px] font-normal text-muted-foreground">{seoH1.length}/90</span>
-            </label>
-            <input
-              type="text"
-              aria-label="SEO H1 Override"
-              value={seoH1}
-              onChange={(e) => setSeoH1(e.target.value.substring(0, 90))}
-              placeholder='e.g. "Roseau man charged with theft — Dominica News"'
-              className={INPUT_CLASSES}
-            />
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              Optional keyword-rich headline shown on the article page. Leave blank to use the meta title. Ideal when the meta title omits "Dominica" or the primary entity.
-            </p>
-            </div>
-          </details>
         </Section>
 
         <Section title="Article Body" icon={FileText} description="Select text to format it. Use Embed to insert media anywhere.">
