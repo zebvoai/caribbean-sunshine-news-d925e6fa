@@ -3,7 +3,7 @@ import { streamChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@
 import type {} from "../_shared/ai-gateway/models.d.ts";
 import { z } from "npm:zod@3.25.76";
 import { MongoClient } from "npm:mongodb@6";
-import { plainArticleText, seoMessages, validateSeoOutput } from "../_shared/seoGeneration.ts";
+import { plainArticleText, generateValidatedSeo } from "../_shared/seoGeneration.ts";
 import { issueAiSession, matchesPassword, verifyAiSession } from "./access.ts";
 
 const corsHeaders = { ...baseCors, "Access-Control-Allow-Headers": `${baseCors["Access-Control-Allow-Headers"]}, x-cms-ai-token`, "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -50,9 +50,11 @@ Deno.serve(async (req) => {
     if (!parsed.success) return json({ error: "Article text is missing or too long." }, 400);
     const input = parsed.data;
     if (!(input.title + input.excerpt + plainArticleText(input.body)).trim()) return json({ error: "Add article body, title or excerpt first." }, 400);
+    try {
+    const output = await generateValidatedSeo(input, async (messages) => {
     const stream = await streamChatCompletion({
       model: "google/gemini-3-flash-preview",
-      messages: seoMessages(input),
+      messages,
       response_format: { type: "json_schema", json_schema: { name: "article_seo", strict: true, schema: {
         type: "object", properties: { meta_title: { type: "string", minLength: 30, maxLength: 60 }, meta_description: { type: "string", minLength: 120, maxLength: 160 } }, required: ["meta_title", "meta_description"], additionalProperties: false,
       } } },
@@ -68,9 +70,14 @@ Deno.serve(async (req) => {
         else if (choice.finish_reason) throw new Error("AI did not finish generating. Your text has been kept.");
       }
     }
-    if (!completed) return json({ error: "AI did not finish generating. Your text has been kept." }, 502);
-    try { return json(validateSeoOutput(JSON.parse(content))); }
-    catch (error) { return json({ error: error instanceof SyntaxError ? "AI returned an unreadable result. Your text has been kept." : error instanceof Error ? error.message : "AI returned an invalid result. Your text has been kept." }, 502); }
+    if (!completed) throw new Error("AI did not finish generating. Your text has been kept.");
+    return content;
+    });
+    return json(output);
+    } catch (error) {
+      if (error instanceof GatewayError) throw error;
+      return json({ error: error instanceof SyntaxError ? "AI returned an unreadable result. Your text has been kept." : error instanceof Error ? error.message : "AI returned an invalid result. Your text has been kept." }, 502);
+    }
   } catch (error) {
     if (error instanceof GatewayError) {
       console.error("SEO AI failure", { code: error.code, status: error.httpStatus, outcome: error.outcome, ids: error.ids });

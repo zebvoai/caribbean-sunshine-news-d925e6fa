@@ -25,3 +25,24 @@ export function seoMessages(input: SeoInput) {
     { role: "user" as const, content: JSON.stringify({ title: input.title, excerpt: input.excerpt, body: plainArticleText(input.body).slice(0, 12000) }) },
   ];
 }
+
+type SeoMessage = { role: "system" | "user" | "assistant"; content: string };
+
+// Correct only completed, readable outputs; transport errors and refusals never replay.
+export async function generateValidatedSeo(input: SeoInput, complete: (messages: SeoMessage[]) => Promise<string>) {
+  const messages: SeoMessage[] = seoMessages(input);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const content = await complete(messages);
+    const value = JSON.parse(content);
+    try {
+      return validateSeoOutput(value);
+    } catch (error) {
+      if (attempt === 2) throw error;
+      const titleLength = typeof value?.meta_title === "string" ? value.meta_title.trim().length : "missing";
+      const descriptionLength = typeof value?.meta_description === "string" ? value.meta_description.trim().length : "missing";
+      messages.push({ role: "assistant", content });
+      messages.push({ role: "user", content: `Revise the completed JSON above. Its title has ${titleLength} characters and its description has ${descriptionLength} characters, counting spaces and punctuation. Return meta_title with 30–60 characters (target 45–55) and meta_description with 120–160 characters (target 135–145). Rewrite naturally: shorten overlong text or expand short text using only supplied facts. Preserve any field already within its required range. Do not truncate words or invent facts. Return only the corrected JSON.` });
+    }
+  }
+  throw new Error("AI could not produce valid SEO text. Your current text has been kept.");
+}
