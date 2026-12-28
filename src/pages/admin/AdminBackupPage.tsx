@@ -42,12 +42,14 @@ const AdminBackupPage = () => {
     queryKey: ["admin-backup-status"],
     queryFn: () => callBackup("status"),
     retry: false,
+    refetchOnWindowFocus: false,
     refetchInterval: (query) => (query.state.data?.job?.status === "running" ? 2500 : false),
   });
   const pending = useQuery({
     queryKey: ["admin-backup-pending"],
     queryFn: () => callBackup("preview") as Promise<{ pendingCount: number; sample: any[] }>,
     retry: false,
+    refetchOnWindowFocus: false,
   });
 
   const job: BackupJob | null = status.data?.job ?? null;

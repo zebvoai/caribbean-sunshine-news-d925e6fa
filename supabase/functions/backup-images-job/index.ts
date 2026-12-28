@@ -142,11 +142,11 @@ async function processOne(
       skipped: (job?.skipped ?? 0) + 1,
       updated_at: new Date().toISOString(),
     }).eq("id", jobId);
-    return;
+    return true;
   }
 
   try {
-    const resp = await fetch(item.url, { redirect: "follow" });
+    const resp = await fetch(item.url, { redirect: "follow", signal: AbortSignal.timeout(20_000) });
     if (!resp.ok) throw new Error(`Fetch ${resp.status}`);
     const contentType =
       resp.headers.get("content-type")?.split(";")[0] || "image/jpeg";
@@ -178,6 +178,7 @@ async function processOne(
       succeeded: (job?.succeeded ?? 0) + 1,
       updated_at: new Date().toISOString(),
     }).eq("id", jobId);
+    return true;
   } catch (err) {
     await appendError(jobId, `${item.url}: ${(err as Error).message}`);
     const { data: job } = await primary.from("backup_jobs")
@@ -187,10 +188,11 @@ async function processOne(
       failed: (job?.failed ?? 0) + 1,
       updated_at: new Date().toISOString(),
     }).eq("id", jobId);
+    return false;
   }
 }
 
-async function relay(jobId: string) {
+async function relay(jobId: string, failed: string[]) {
   // Fire-and-forget HTTP self-invocation so processing continues after wall-time cap.
   try {
     await fetch(FUNCTION_URL, {
@@ -201,18 +203,21 @@ async function relay(jobId: string) {
         "Authorization": `Bearer ${PRIMARY_KEY}`,
         "x-internal-relay": "1",
       },
-      body: JSON.stringify({ action: "resume", jobId }),
+      body: JSON.stringify({ action: "resume", jobId, failed }),
     });
   } catch (e) {
     console.error("relay failed", e);
   }
 }
 
-async function processLoop(jobId: string) {
+// `alreadyFailed` holds images that could not be copied earlier in this job, so a relayed
+// run only handles untried images and the job always ends. They stay pending for the next backup.
+async function processLoop(jobId: string, alreadyFailed: string[] = []) {
+  const failed = new Set(alreadyFailed);
   const started = Date.now();
   try {
     // One pass over the pending list per run; a relay picks up whatever is left.
-    const pending = await pendingUrls();
+    const pending = (await pendingUrls()).filter((x) => !failed.has(x.url));
     const { data: job } = await primary.from("backup_jobs")
       .select("processed").eq("id", jobId).maybeSingle();
     await primary.from("backup_jobs").update({
@@ -222,10 +227,10 @@ async function processLoop(jobId: string) {
 
     for (const item of pending) {
       if (Date.now() - started >= PROCESS_BUDGET_MS) {
-        await relay(jobId);
+        await relay(jobId, [...failed]);
         return;
       }
-      await processOne(jobId, item);
+      if (!(await processOne(jobId, item))) failed.add(item.url);
     }
     await primary.from("backup_jobs").update({
       status: "completed",
@@ -260,7 +265,7 @@ Deno.serve(async (req) => {
       }
       const jobId = body.jobId as string;
       // @ts-ignore EdgeRuntime exists in Supabase Deno
-      EdgeRuntime.waitUntil(processLoop(jobId));
+      EdgeRuntime.waitUntil(processLoop(jobId, Array.isArray(body.failed) ? body.failed.filter((u: unknown) => typeof u === "string") : []));
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
