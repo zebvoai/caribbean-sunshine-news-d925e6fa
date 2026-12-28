@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { generateValidatedSeo, plainArticleText, seoMessages, validateSeoOutput } from "../../supabase/functions/_shared/seoGeneration";
+import { generateValidatedSeoChoices, validateSeoChoices, generateValidatedSeo, plainArticleText, seoMessages, validateSeoOutput } from "../../supabase/functions/_shared/seoGeneration";
 
 describe("generated article SEO", () => {
   const good = { meta_title: "Roseau road repairs begin on Monday", meta_description: "Road repairs will begin in Roseau on Monday, with officials advising drivers to use alternative streets while crews work on the main road." };
@@ -46,5 +46,31 @@ describe("generated article SEO", () => {
     const messages = seoMessages({ title: "", excerpt: "", body: "<p>Road repairs begin Monday.</p>" });
     expect(messages[0].content).toContain("do not invent");
     expect(JSON.parse(messages[1].content).body).toBe("Road repairs begin Monday.");
+  });
+});
+
+describe("five ranked suggestions", () => {
+  const titles = Array.from({ length: 5 }, (_, i) => `Roseau road repairs begin on Monday ${i + 1}`);
+  const descriptions = Array.from({ length: 5 }, (_, i) => `Road repairs begin in Roseau on Monday. Drivers should use alternative streets while crews repair damaged surfaces near the city centre. Update ${i + 1}.`);
+  it("keeps the recommended first choice and validates all five headlines", () => {
+    expect(validateSeoChoices({ choices: titles }, "title").choices).toEqual(titles);
+  });
+  it("validates five descriptions within 120–160 characters", () => {
+    expect(validateSeoChoices({ choices: descriptions }, "description").choices).toEqual(descriptions);
+  });
+  it("rejects fewer than five or duplicate choices", () => {
+    expect(() => validateSeoChoices({ choices: titles.slice(0, 4) }, "title")).toThrow("five suggestions");
+    expect(() => validateSeoChoices({ choices: Array(5).fill(titles[0]) }, "title")).toThrow("distinct");
+  });
+  it.each(["title", "description"] as const)("corrects out-of-range %s suggestions before returning them", async (field) => {
+    const choices = field === "title" ? titles : descriptions;
+    const complete = vi.fn().mockResolvedValueOnce(JSON.stringify({ choices: ["Short", ...choices.slice(1)] })).mockResolvedValueOnce(JSON.stringify({ choices }));
+    expect(await generateValidatedSeoChoices({ title: "Road repairs", excerpt: "", body: "", field }, complete)).toEqual({ choices });
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+  it("does not replay unknown outcomes", async () => {
+    const complete = vi.fn().mockRejectedValue(new Error("Unknown outcome"));
+    await expect(generateValidatedSeoChoices({ title: "Road repairs", excerpt: "", body: "" }, complete)).rejects.toThrow("Unknown outcome");
+    expect(complete).toHaveBeenCalledTimes(1);
   });
 });

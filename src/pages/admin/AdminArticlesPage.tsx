@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PenLine, Eye, Pencil, Trash2, FileText, ExternalLink, ImageOff, Loader2, Pin, Star } from "lucide-react";
+import { PenLine, Eye, Pencil, Trash2, FileText, ExternalLink, ImageOff, Loader2, Pin, Star, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
 import { cn } from "@/lib/utils";
@@ -21,11 +21,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-import AdminBreakingNewsPage from "./AdminBreakingNewsPage";
 
-const STATUS_TABS = ["published", "draft", "scheduled", "breaking"] as const;
+const STATUS_TABS = ["published", "draft", "scheduled"] as const;
 type StatusTab = typeof STATUS_TABS[number];
-const TAB_LABELS: Record<StatusTab, string> = { published: "Published", draft: "Drafts", scheduled: "Scheduled", breaking: "Breaking News" };
+const TAB_LABELS: Record<StatusTab, string> = { published: "Published", draft: "Drafts", scheduled: "Scheduled" };
 const PAGE_SIZE = 50;
 
 const RowAction = ({ label, children }: { label: string; children: React.ReactElement }) => (
@@ -49,6 +48,7 @@ const AdminArticlesPage = () => {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [deleteTarget, setDeleteTarget] = useState<MongoArticle | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [breakingIds, setBreakingIds] = useState<Set<string>>(new Set());
   const [sharingId, setSharingId] = useState<string | null>(null);
 
   const setParam = (key: string, value: string) => {
@@ -75,12 +75,11 @@ const AdminArticlesPage = () => {
     queryKey: listKey,
     queryFn: () =>
       mongoApi.getArticles({
-        status: activeTab === "breaking" ? "published" : activeTab,
+        status: activeTab,
         q: q || undefined,
         category_id: categoryId || undefined,
         limit: activeTab === "published" ? limit : 1000,
       }),
-    enabled: activeTab !== "breaking",
     placeholderData: keepPreviousData,
     staleTime: 15 * 1000,
   });
@@ -98,6 +97,23 @@ const AdminArticlesPage = () => {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-articles"] });
     queryClient.invalidateQueries({ queryKey: ADMIN_COUNTS_KEY });
+  };
+
+  const toggleBreaking = async (article: MongoArticle) => {
+    setBreakingIds(prev => new Set(prev).add(article.id));
+    try {
+      await mongoApi.updateArticle(article.id, { is_breaking: !article.is_breaking });
+      queryClient.setQueryData<MongoArticle[]>(listKey, (prev = []) => prev.map(a => a.id === article.id ? { ...a, is_breaking: !article.is_breaking } : a));
+      queryClient.invalidateQueries({ queryKey: ["articles"] });
+      queryClient.invalidateQueries({ queryKey: ["breaking-news"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-breaking-articles"] });
+      refresh();
+      toast.success(article.is_breaking ? "Removed from breaking news" : "Added to breaking news");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update breaking news");
+    } finally {
+      setBreakingIds(prev => { const next = new Set(prev); next.delete(article.id); return next; });
+    }
   };
 
   const retryFacebook = async (article: MongoArticle) => {
@@ -179,7 +195,7 @@ const AdminArticlesPage = () => {
           })}
         </div>
 
-        {activeTab !== "breaking" && <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <AdminSearchInput value={searchText} onChange={setSearchText} placeholder="Search all headlines…" className="sm:w-64" />
           <Select value={categoryId || "all"} onValueChange={(v) => setParam("category", v === "all" ? "" : v)}>
             <SelectTrigger aria-label="Filter by category" className="h-10 w-full rounded-xl border-border bg-card font-body text-sm sm:w-44">
@@ -192,10 +208,9 @@ const AdminArticlesPage = () => {
               ))}
             </SelectContent>
           </Select>
-        </div>}
+        </div>
       </div>
 
-      {activeTab === "breaking" ? <AdminBreakingNewsPage embedded /> : <>
       {/* Result line */}
       {!isLoading && !isError && articles.length > 0 && (
         <p className="mb-3 flex items-center gap-2 font-body text-sm text-muted-foreground" aria-live="polite">
@@ -315,6 +330,11 @@ const AdminArticlesPage = () => {
 
                 <div className="flex flex-shrink-0 flex-col items-center gap-0.5 sm:flex-row">
                   {article.publication_status === "published" && (
+                    <button type="button" aria-label={`Breaking news for "${article.title}"`} aria-pressed={!!article.is_breaking} disabled={breakingIds.has(article.id)} onClick={() => toggleBreaking(article)} className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50", article.is_breaking ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-border text-muted-foreground hover:border-destructive/30 hover:text-destructive")}>
+                      {breakingIds.has(article.id) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}Breaking
+                    </button>
+                  )}
+                  {article.publication_status === "published" && (
                     <RowAction label="View on website">
                       <a href={`/news/${article.slug}`} target="_blank" rel="noopener noreferrer" aria-label={`View "${article.title}" on the website`} className={ACTION_CLASS}>
                         <ExternalLink className="h-4 w-4" />
@@ -352,7 +372,6 @@ const AdminArticlesPage = () => {
         </div>
       )}
 
-      </>}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent className="rounded-2xl">

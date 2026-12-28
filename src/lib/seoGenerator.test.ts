@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AI_SESSION_KEY, generateArticleSeo, unlockSeoAi } from "./seoGenerator";
-const output = { meta_title: "Roseau road repairs begin on Monday", meta_description: "Road repairs will begin in Roseau on Monday, with officials advising drivers to use alternative streets while crews work on the main road." };
+const output = { choices: Array.from({ length: 5 }, (_, i) => `Roseau road repairs begin on Monday ${i + 1}`) };
 const input = { title: "Road repairs", excerpt: "", body: "<p>Repairs begin Monday.</p>" };
 afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
 describe("article generation client", () => {
@@ -12,7 +12,7 @@ describe("article generation client", () => {
   });
   it("does not report success for missing fields", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}")));
-    await expect(generateArticleSeo(input, "test-session")).rejects.toThrow("did not return");
+    await expect(generateArticleSeo(input, "test-session")).rejects.toThrow("five suggestions");
   });
   it("preserves readable errors and never retries unknown AI outcomes", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "AI unavailable" }), { status: 502 }));

@@ -3,11 +3,12 @@ import { AI_SESSION_KEY, generateArticleSeo, SeoGenerationError } from "@/lib/se
 import type { SeoInput } from "../../supabase/functions/_shared/seoGeneration";
 
 export function useSeoGenerator() {
-  const busy = useRef(false);
+  const busy = useRef(new Set<string>());
 
   async function generate(input: SeoInput) {
-    if (busy.current) throw new Error("Wait for the current generation to finish.");
-    busy.current = true;
+    const field = input.field || "title";
+    if (busy.current.has(field)) throw new Error("Wait for this field's generation to finish.");
+    busy.current.add(field);
     try {
       const token = sessionStorage.getItem(AI_SESSION_KEY);
       if (!token) throw new Error("Your AI sign-in is missing or expired. Sign out and back in once, then Auto-generate will work directly. Your current text has been kept.");
@@ -18,7 +19,7 @@ export function useSeoGenerator() {
       }
       throw error;
     } finally {
-      busy.current = false;
+      busy.current.delete(field);
     }
   }
 

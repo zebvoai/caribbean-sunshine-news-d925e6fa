@@ -3,13 +3,13 @@ import { streamChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@
 import type {} from "../_shared/ai-gateway/models.d.ts";
 import { z } from "npm:zod@3.25.76";
 import { MongoClient } from "npm:mongodb@6";
-import { plainArticleText, generateValidatedSeo } from "../_shared/seoGeneration.ts";
+import { plainArticleText, generateValidatedSeoChoices } from "../_shared/seoGeneration.ts";
 import { issueAiSession, matchesPassword, verifyAiSession } from "./access.ts";
 
 const corsHeaders = { ...baseCors, "Access-Control-Allow-Headers": `${baseCors["Access-Control-Allow-Headers"]}, x-cms-ai-token`, "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const unlockInput = z.object({ action: z.literal("unlock"), password: z.string().min(1).max(512) }).strict();
-const generateInput = z.object({ action: z.literal("generate").default("generate"), title: z.string().max(1000).default(""), excerpt: z.string().max(5000).default(""), body: z.string().max(200000).default("") }).strict();
+const generateInput = z.object({ action: z.literal("generate").default("generate"), field: z.enum(["title", "description"]).default("title"), title: z.string().max(1000).default(""), excerpt: z.string().max(5000).default(""), body: z.string().max(200000).default("") }).strict();
 let client: Promise<MongoClient> | undefined;
 async function attemptsCollection() {
   const uri = Deno.env.get("MONGODB_URI");
@@ -51,12 +51,12 @@ Deno.serve(async (req) => {
     const input = parsed.data;
     if (!(input.title + input.excerpt + plainArticleText(input.body)).trim()) return json({ error: "Add article body, title or excerpt first." }, 400);
     try {
-    const output = await generateValidatedSeo(input, async (messages) => {
+    const output = await generateValidatedSeoChoices(input, async (messages) => {
     const stream = await streamChatCompletion({
       model: "google/gemini-3-flash-preview",
       messages,
       response_format: { type: "json_schema", json_schema: { name: "article_seo", strict: true, schema: {
-        type: "object", properties: { meta_title: { type: "string", minLength: 30, maxLength: 60 }, meta_description: { type: "string", minLength: 120, maxLength: 160 } }, required: ["meta_title", "meta_description"], additionalProperties: false,
+        type: "object", properties: { choices: { type: "array", minItems: 5, maxItems: 5, items: { type: "string", minLength: input.field === "title" ? 30 : 120, maxLength: input.field === "title" ? 60 : 160 } } }, required: ["choices"], additionalProperties: false,
       } } },
     });
     let content = "";

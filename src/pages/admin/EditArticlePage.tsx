@@ -6,6 +6,7 @@ import ImageUploader from "@/components/admin/ImageUploader";
 import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, ArrowLeft, History, Sparkles } from "lucide-react";
 import SeoCharCount from "@/components/admin/SeoCharCount";
+import SeoSuggestions from "@/components/admin/SeoSuggestions";
 import { useSeoGenerator } from "@/hooks/useSeoGenerator";
 import { cn } from "@/lib/utils";
 import { mongoApi, MongoCategory, MongoAuthor, MongoTag } from "@/lib/mongoApi";
@@ -115,6 +116,8 @@ const EditArticlePage = () => {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [backdateAt, setBackdateAt] = useState("");
   const [backdating, setBackdating] = useState(false);
+  const [titleChoices, setTitleChoices] = useState<string[]>([]);
+  const [descriptionChoices, setDescriptionChoices] = useState<string[]>([]);
   const [generatingTitle, setGeneratingTitle] = useState(false);
   const [generatingExcerpt, setGeneratingExcerpt] = useState(false);
   const [originalPublishedAt, setOriginalPublishedAt] = useState<string | null>(null);
@@ -128,9 +131,10 @@ const EditArticlePage = () => {
     }
     setGeneratingTitle(true);
     try {
-      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body });
-      setTitle(data.meta_title);
-      toast.success("Title generated!");
+      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body, field: "title" });
+      setTitleChoices(data.choices);
+      setTitle(data.choices[0]);
+      toast.success("Five headlines generated. Recommended headline selected.");
     } catch (err: any) {
       toast.error(err.message || "Failed to generate title");
     } finally {
@@ -145,9 +149,10 @@ const EditArticlePage = () => {
     }
     setGeneratingExcerpt(true);
     try {
-      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body });
-      setExcerpt(data.meta_description);
-      toast.success("Excerpt generated!");
+      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body, field: "description" });
+      setDescriptionChoices(data.choices);
+      setExcerpt(data.choices[0]);
+      toast.success("Five descriptions generated. Recommended description selected.");
     } catch (err: any) {
       toast.error(err.message || "Failed to generate excerpt");
     } finally {
@@ -342,13 +347,15 @@ const EditArticlePage = () => {
               <button
                 type="button"
                 onClick={handleGenerateTitle}
-                disabled={generatingTitle || generatingExcerpt}
+                aria-label="Auto-generate headlines"
+                disabled={generatingTitle}
                 className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-secondary hover:bg-secondary/10 rounded-lg transition-colors disabled:opacity-50"
               >
                 {generatingTitle ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
                 {generatingTitle ? "Generating…" : "Auto-generate"}
               </button>
             </div>
+            <SeoSuggestions choices={titleChoices} value={title} onSelect={setTitle} field="headline" />
           </div>
 
           <div>
@@ -392,13 +399,15 @@ const EditArticlePage = () => {
               <button
                 type="button"
                 onClick={handleGenerateExcerpt}
-                disabled={generatingTitle || generatingExcerpt}
+                aria-label="Auto-generate descriptions"
+                disabled={generatingExcerpt}
                 className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-secondary hover:bg-secondary/10 rounded-lg transition-colors disabled:opacity-50"
               >
                 {generatingExcerpt ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
                 {generatingExcerpt ? "Generating…" : "Auto-generate"}
               </button>
             </div>
+            <SeoSuggestions choices={descriptionChoices} value={excerpt} onSelect={setExcerpt} field="description" />
           </div>
 
           <div>

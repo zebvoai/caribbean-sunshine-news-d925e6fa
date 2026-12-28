@@ -1,0 +1,30 @@
+import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import AdminArticlesPage from "./AdminArticlesPage";
+import { mongoApi } from "@/lib/mongoApi";
+
+vi.mock("@/lib/mongoApi", () => ({ mongoApi: { getArticles: vi.fn(), getCategories: vi.fn(), updateArticle: vi.fn() } }));
+vi.mock("@/hooks/useAdminCounts", () => ({ ADMIN_COUNTS_KEY: ["admin-counts"], useAdminCounts: () => ({ data: { drafts: 0, scheduled: 0, live: 0 } }) }));
+afterEach(() => { cleanup(); vi.resetAllMocks(); });
+describe("Published list breaking button", () => {
+  it("toggles breaking status in place without a separate tab or changing publication status", async () => {
+    let article = { id: "story-1", title: "Road repairs begin in Roseau", slug: "road-repairs", publication_status: "published", is_breaking: false };
+    vi.mocked(mongoApi.getArticles).mockImplementation(async () => [article] as never);
+    vi.mocked(mongoApi.getCategories).mockResolvedValue([]);
+    vi.mocked(mongoApi.updateArticle).mockImplementation(async (_id, payload) => { article = { ...article, is_breaking: !!payload.is_breaking }; return article as never; });
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><AdminArticlesPage /></TooltipProvider></QueryClientProvider></MemoryRouter>);
+    const button = await screen.findByRole("button", { name: 'Breaking news for "Road repairs begin in Roseau"' });
+    expect(screen.queryByRole("tab", { name: "Breaking News" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Published" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "true"));
+    expect(mongoApi.updateArticle).toHaveBeenLastCalledWith("story-1", { is_breaking: true });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "false"));
+    expect(mongoApi.updateArticle).toHaveBeenLastCalledWith("story-1", { is_breaking: false });
+    expect(article.publication_status).toBe("published");
+  });
+});

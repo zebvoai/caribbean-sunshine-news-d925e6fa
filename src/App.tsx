@@ -104,7 +104,7 @@ const App = () => {
               <Route path="authors" element={<AdminAuthorsPage />} />
               <Route path="categories" element={<AdminCategoriesPage />} />
               <Route path="pages" element={<AdminPagesPage />} />
-              <Route path="breaking" element={<Navigate to="/admin/articles?status=breaking" replace />} />
+              <Route path="breaking" element={<Navigate to="/admin/articles" replace />} />
               <Route path="tags" element={<Navigate to="/admin/articles" replace />} />
               <Route path="live" element={<AdminLiveUpdatesPage />} />
               <Route path="settings" element={<Navigate to="/admin/articles" replace />} />

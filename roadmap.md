@@ -42,3 +42,11 @@
 - [x] Confirm access preference: reuse the existing CMS admin password; no separate AI password.
 - [x] Store the same admin password server-side for AI verification.
 - [x] Wire both article forms to one verified generator; deployed and exercised real title/description generation on New and Edit Article, same-password login and error preservation. All 115 tests pass; unauthenticated requests return 401.
+
+# SEO suggestion choices
+- [x] Generate five ranked, length-validated choices per field using verified CMS access.
+- [x] Show selectable choices on New and Edit Article; allow both fields to generate simultaneously.
+- [x] Verify selection, parallel generation, tests and deployed AI output.
+- [x] Add phone/computer Google Search, Google News, Facebook and X mockups with arrow navigation.
+- [x] Improve Create Live Blog layout and guidance without changing publishing behaviour.
+- [x] Replace the Breaking News tab with controls in the Published article list.

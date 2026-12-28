@@ -1,4 +1,4 @@
-import { validateSeoOutput, type SeoInput } from "../../supabase/functions/_shared/seoGeneration";
+import { validateSeoChoices, type SeoInput } from "../../supabase/functions/_shared/seoGeneration";
 
 export const AI_SESSION_KEY = "cms_ai_session";
 export class SeoGenerationError extends Error {
@@ -23,7 +23,7 @@ export async function unlockSeoAi(password: string): Promise<string> {
   return data.token;
 }
 export async function generateArticleSeo(input: SeoInput, token: string) {
-  try { return validateSeoOutput(await callGenerator({ action: "generate", ...input }, token)); }
+  try { return validateSeoChoices(await callGenerator({ action: "generate", ...input }, token), input.field || "title"); }
   catch (error) {
     if (error instanceof SeoGenerationError && error.code === "auth_required") sessionStorage.removeItem(AI_SESSION_KEY);
     throw error;

@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
 import LiveAuthorPicker from "@/components/admin/LiveAuthorPicker";
+import ArticlePreviews from "@/components/admin/ArticlePreviews";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -250,77 +251,43 @@ const AdminLiveUpdatesPage = () => {
   // ─── Editor view ────────────────────────────────────────────────────
   if (view === "create" || view === "edit") {
     return (
-      <div className="admin-page max-w-4xl">
-        <button
-          onClick={() => { setView("list"); resetForm(); }}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Live Updates
-        </button>
-
-        <h1 className="admin-title mb-6">
-          {view === "edit" ? "Edit Live Blog" : "Create Live Blog"}
-        </h1>
-
+      <div className="admin-page">
+        <div className="sticky top-0 z-20 -mx-2 mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border bg-background/95 px-2 py-4 backdrop-blur-xl">
+          <div>
+            <button onClick={() => { setView("list"); resetForm(); }} className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5" />Back to Live Updates</button>
+            <h1 className="admin-title">{view === "edit" ? "Edit Live Blog" : "Create Live Blog"}</h1>
+            <p className="admin-subtitle">Set the scene. Keep readers informed as the story develops.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => { setView("list"); resetForm(); }}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving} className="gap-2"><Save className="h-4 w-4" />{saving ? "Saving..." : view === "edit" ? "Save Settings" : "Create & Start Posting"}</Button>
+          </div>
+        </div>
         <div className="space-y-6">
-          {/* Blog settings */}
-          <div className="bg-card border border-border rounded-xl p-6 space-y-4">
-            <h3 className="text-base font-heading font-bold text-foreground">Blog Settings</h3>
-            <div>
-              <Label className="mb-1.5">Title *</Label>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Live blog title — e.g. Hurricane Maria Updates" />
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_350px]">
+            <div className="min-w-0 space-y-6">
+              <section className="space-y-5 rounded-2xl border border-border bg-card p-6">
+                <div><h2 className="flex items-center gap-2 text-lg font-heading font-bold"><Radio className="h-5 w-5 text-primary" />Coverage details</h2><p className="mt-1 text-xs text-muted-foreground">Give readers a clear headline and a quick overview.</p></div>
+                <div><Label htmlFor="live-blog-title" className="mb-1.5">Title *</Label><Input id="live-blog-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Live blog title — e.g. Hurricane Maria Updates" className="h-12 text-base font-semibold" /></div>
+                <div><Label htmlFor="live-blog-slug" className="mb-1.5">Slug</Label><Input id="live-blog-slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="auto-generated-from-title" className="font-mono text-xs" /><p className="mt-1.5 break-all text-xs text-muted-foreground">/live/{slug || "your-coverage-slug"} · Generated from your title if left empty.</p></div>
+                <div><Label htmlFor="live-blog-excerpt" className="mb-1.5">Excerpt / Summary Line</Label><Textarea id="live-blog-excerpt" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder="Brief description shown on homepage..." rows={3} /><p className="mt-1.5 text-xs text-muted-foreground">The short introduction readers see before opening your coverage.</p></div>
+                <div><Label htmlFor="live-key-points" className="mb-1.5">What you need to know</Label><Textarea id="live-key-points" value={keyPointsText} onChange={(e) => setKeyPointsText(e.target.value)} rows={5} placeholder={"One key point per line\nRoads into Roseau are closed until 6 PM\nThe Prime Minister speaks at 4 PM"} /><p className="mt-1.5 text-xs text-muted-foreground">One point per line, up to 8. Shown as bullet points under the headline.</p></div>
+              </section>
+              <section className="space-y-5 rounded-2xl border border-border bg-card p-6">
+                <div><h2 className="text-lg font-heading font-bold">Cover & credits</h2><p className="mt-1 text-xs text-muted-foreground">Choose a strong photo and credit the people covering the story.</p></div>
+                <div><Label className="mb-1.5">Cover Image</Label><ImageUploader imageUrl={coverUrl} imageAlt={coverAlt} onImageUrlChange={setCoverUrl} onImageAltChange={setCoverAlt} /></div>
+                <div><Label htmlFor="live-cover-caption" className="mb-1.5">Cover photo caption</Label><Input id="live-cover-caption" value={coverCaption} onChange={(e) => setCoverCaption(e.target.value)} maxLength={300} placeholder="Shown under the cover photo — e.g. Crowds gather in Roseau. Photo: Dominica News" /></div>
+                <div><Label htmlFor="live-authors" className="mb-1.5">Reporters</Label><Input id="live-authors" value={authorsText} onChange={(e) => setAuthorsText(e.target.value)} placeholder="Names separated by commas — e.g. Jane Doe, John Smith" /><p className="mt-1.5 text-xs text-muted-foreground">Shown under the headline. Leave empty to show “Dominica News”.</p></div>
+              </section>
             </div>
-            <div>
-              <Label className="mb-1.5">Slug</Label>
-              <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="auto-generated-from-title" className="font-mono text-xs" />
-            </div>
-            <div>
-              <Label className="mb-1.5">Excerpt / Summary Line</Label>
-              <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder="Brief description shown on homepage..." rows={2} />
-            </div>
-            <div>
-              <Label className="mb-1.5">Cover Image</Label>
-              <ImageUploader
-                imageUrl={coverUrl}
-                imageAlt={coverAlt}
-                onImageUrlChange={setCoverUrl}
-                onImageAltChange={setCoverAlt}
-              />
-            </div>
-            <div>
-              <Label htmlFor="live-cover-caption" className="mb-1.5">Cover photo caption</Label>
-              <Input id="live-cover-caption" value={coverCaption} onChange={(e) => setCoverCaption(e.target.value)} maxLength={300} placeholder="Shown under the cover photo — e.g. Crowds gather in Roseau. Photo: Dominica News" />
-            </div>
-            <div>
-              <Label htmlFor="live-authors" className="mb-1.5">Reporters</Label>
-              <Input id="live-authors" value={authorsText} onChange={(e) => setAuthorsText(e.target.value)} placeholder="Names separated by commas — e.g. Jane Doe, John Smith" />
-              <p className="mt-1 text-xs text-muted-foreground">Shown as the byline under the headline. Leave empty to show "Dominica News".</p>
-            </div>
-            <div>
-              <Label htmlFor="live-key-points" className="mb-1.5">What you need to know</Label>
-              <Textarea id="live-key-points" value={keyPointsText} onChange={(e) => setKeyPointsText(e.target.value)} rows={5} placeholder={"One key point per line\nRoads into Roseau are closed until 6 PM\nThe Prime Minister speaks at 4 PM"} />
-              <p className="mt-1 text-xs text-muted-foreground">One point per line, up to 8. Shown as bullet points under the headline.</p>
-            </div>
-            <div className="flex items-center gap-3 p-4 rounded-lg border border-border bg-background">
-              <Switch checked={isLive} onCheckedChange={setIsLive} />
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {isLive ? "🔴 Currently LIVE" : "⚫ Ended"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {isLive
-                    ? "Readers see a pulsing LIVE badge and auto-refreshing entries"
-                    : "Summary shown at top, timeline below. No LIVE badge."}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <Button onClick={handleSave} disabled={saving} className="gap-2">
-                <Save className="h-4 w-4" />
-                {saving ? "Saving..." : view === "edit" ? "Save Settings" : "Create & Start Posting"}
-              </Button>
-              <Button variant="outline" onClick={() => { setView("list"); resetForm(); }}>Cancel</Button>
-            </div>
+            <aside className="space-y-5">
+              <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+                <h2 className="text-base font-heading font-bold">Coverage status</h2>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-4"><div><p className={`text-sm font-semibold ${isLive ? "text-destructive" : "text-muted-foreground"}`}>{isLive ? "Currently LIVE" : "Ended"}</p><p className="mt-1 text-xs text-muted-foreground">{isLive ? "Live badge and automatic updates for readers." : "Recap and timeline remain available."}</p></div><Switch aria-label="Currently live" checked={isLive} onCheckedChange={setIsLive} /></div>
+                <p className="text-xs leading-relaxed text-muted-foreground">{view === "create" ? "Create your coverage first, then add updates to the timeline on the next screen." : "Save settings to apply changes. Use the timeline below to post updates."}</p>
+              </section>
+              <section className="space-y-4 rounded-2xl border border-border bg-card p-5"><h2 className="text-base font-heading font-bold">Search & Social Previews</h2><ArticlePreviews title={title} excerpt={excerpt} slug={slug} image={coverUrl} live /></section>
+            </aside>
           </div>
 
           {/* Summary / Recap (shown when ended) */}

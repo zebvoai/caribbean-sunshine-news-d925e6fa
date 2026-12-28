@@ -42,7 +42,7 @@ const searchItems: SearchItem[] = [
   { label: "Dashboard", hint: "Overview", path: "/admin", icon: LayoutDashboard, keywords: ["home", "overview"] },
   { label: "Articles", hint: "All stories", path: "/admin/articles", icon: FileText, keywords: ["posts", "content", "news", "drafts"] },
   { label: "Live Updates", hint: "Live coverage", path: "/admin/live", icon: Radio, keywords: ["blog", "realtime", "live"] },
-  { label: "Breaking News", hint: "Ticker stories", path: "/admin/articles?status=breaking", icon: Zap, keywords: ["urgent", "alert", "ticker"] },
+  { label: "Breaking News", hint: "Ticker stories", path: "/admin/articles", icon: Zap, keywords: ["urgent", "alert", "ticker"] },
   { label: "Schedule", hint: "Queued stories", path: "/admin/schedule", icon: Calendar, keywords: ["publish", "queue", "later"] },
   { label: "Categories", hint: "Sections", path: "/admin/categories", icon: FolderOpen, keywords: ["topics", "sections"] },
   { label: "Authors", hint: "Reporters", path: "/admin/authors", icon: Users, keywords: ["writers", "contributors", "team"] },
