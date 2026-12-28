@@ -4,6 +4,8 @@ import { encodeEmbedCode } from "@/lib/embedCode";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
+import { Portal as TooltipPortal } from "@radix-ui/react-tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Bold,
   Italic,
@@ -87,13 +89,15 @@ const ToolbarButton = ({
   children: React.ReactNode;
   title: string;
 }) => (
-  <button
+  <Tooltip delayDuration={200} disableHoverableContent>
+    <TooltipTrigger asChild>
+      <button
     type="button"
     onMouseDown={(e) => {
       e.preventDefault();
       onClick();
     }}
-    title={title}
+    aria-label={title}
     className={`p-1.5 rounded transition-colors ${
       active
         ? "bg-primary text-primary-foreground"
@@ -101,7 +105,12 @@ const ToolbarButton = ({
     }`}
   >
     {children}
-  </button>
+      </button>
+    </TooltipTrigger>
+    <TooltipPortal>
+      <TooltipContent side="top" sideOffset={6}>{title}</TooltipContent>
+    </TooltipPortal>
+  </Tooltip>
 );
 
 const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) => {
