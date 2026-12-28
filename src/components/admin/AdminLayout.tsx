@@ -41,7 +41,7 @@ const AdminLayout = () => {
 
       <div className="flex flex-col flex-1 overflow-hidden min-w-0">
         <AdminTopBar onMenuToggle={() => setMobileOpen((o) => !o)} />
-        <main className="flex-1 overflow-y-auto bg-muted/30">
+        <main className="relative flex-1 overflow-y-auto bg-muted/30">
           <Outlet />
         </main>
       </div>
