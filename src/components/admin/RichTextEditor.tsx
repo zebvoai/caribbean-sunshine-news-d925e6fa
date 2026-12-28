@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, Node, mergeAttributes } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { encodeEmbedCode } from "@/lib/embedCode";
@@ -136,6 +136,20 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
     },
   });
 
+  const editorFrame = useRef<HTMLDivElement>(null);
+  const [toolbarTop, setToolbarTop] = useState(0);
+
+  useEffect(() => {
+    const actions = editorFrame.current?.closest("main")?.querySelector<HTMLElement>("[data-article-actions]");
+    if (!actions) return;
+    const updateOffset = () => setToolbarTop(actions.getBoundingClientRect().height);
+    updateOffset();
+    const observer = new ResizeObserver(updateOffset);
+    observer.observe(actions);
+    return () => observer.disconnect();
+  }, [editor]);
+
+
   if (!editor) return null;
 
   const wordCount = editor.storage.characterCount?.words() ?? 0;
@@ -185,10 +199,11 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
     setShowEmbedDialog(false);
   };
 
+
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
+    <div ref={editorFrame} className="border border-border rounded-lg">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-0.5 p-2 border-b border-border bg-muted/30">
+      <div role="toolbar" aria-label="Article formatting" style={{ top: toolbarTop }} className="sticky z-10 flex flex-wrap items-center gap-0.5 rounded-t-lg p-2 border-b border-border bg-card shadow-sm">
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBold().run()}
           active={editor.isActive("bold")}

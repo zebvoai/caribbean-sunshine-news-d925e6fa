@@ -295,7 +295,7 @@ const CreateArticlePage = () => {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 pb-12 sm:px-7 lg:px-8">
-      <div className="sticky top-0 z-20 -mx-4 mb-7 border-b border-border/60 bg-background/95 px-4 py-4 backdrop-blur-xl sm:-mx-7 sm:px-7 lg:-mx-8 lg:px-8">
+      <div data-article-actions className="sticky top-0 z-20 -mx-4 mb-7 border-b border-border/60 bg-background/95 px-4 py-4 backdrop-blur-xl sm:-mx-7 sm:px-7 lg:-mx-8 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link to="/admin/articles" aria-label="Back to articles" className="rounded-xl border border-border bg-card p-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><ArrowLeft className="h-4 w-4" /></Link>
