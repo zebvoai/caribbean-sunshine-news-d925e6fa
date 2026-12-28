@@ -57,3 +57,9 @@
 - [x] Check both forms, cover replacement and discard without writing stories.
 - [x] Add default-on Facebook/X choices and social scheduling with Dominica timezone to article forms and publication paths.
 - [x] Verify independent social opt-outs and provider scheduling without posting live content.
+
+# Latest CMS refinements
+- [x] Remove the social provider name from visible sharing guidance.
+- [x] Remove floating selection formatting while keeping the main toolbar.
+- [x] Inspect the supplied recording and resolve its demonstrated issue.
+- [x] Improve preview realism with correct platform typography, colours and desktop/phone sizing.

@@ -297,7 +297,7 @@ const AdminArticlesPage = () => {
                           {article.twitter_post.status === "posted" && (article.twitter_post.url
                             ? <a href={article.twitter_post.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">Shared on X</a>
                             : "Shared on X")}
-                          {article.twitter_post.status === "failed" && <span className="font-medium text-destructive">X share failed: {article.twitter_post.error || "Check Zernio"}</span>}
+                          {article.twitter_post.status === "failed" && <span className="font-medium text-destructive">X share failed: {article.twitter_post.error || "Please try again"}</span>}
                         </span>
                       )}
                       {article.facebook_post && (

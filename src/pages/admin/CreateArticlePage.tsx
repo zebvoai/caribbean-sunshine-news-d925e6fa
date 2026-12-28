@@ -592,6 +592,8 @@ const CreateArticlePage = () => {
           </details>
         </Section>
 
+        </aside>
+        <div className="min-w-0 space-y-6 min-[1100px]:col-span-2">
         <Section title="Search & Social Previews" icon={Search} description="See your story on search and social, before publishing.">
           <ArticlePreviews title={title} excerpt={excerpt} slug={slug} image={coverImageUrl} />
         </Section>
@@ -599,7 +601,7 @@ const CreateArticlePage = () => {
           <p className="flex items-center gap-2 text-xs font-semibold text-primary"><PenLine className="h-4 w-4" /> Before you publish</p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Check your facts, credit your sources, and describe the cover image. Required fields are marked *.</p>
         </div>
-        </aside>
+        </div>
       </form>
     </div>
   );

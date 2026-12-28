@@ -462,7 +462,7 @@ const AdminLiveUpdatesPage = () => {
                           {entry.twitter_post.status === "unconfirmed" && "Sent to X; not confirmed yet. Check @Dominicanewsdm."}
                           {entry.twitter_post.status === "posted" && (entry.twitter_post.url
                             ? <a href={entry.twitter_post.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Posted to X</a> : "Posted to X")}
-                          {entry.twitter_post.status === "failed" && <span className="text-destructive">X post failed: {entry.twitter_post.error || "Check Zernio"}</span>}
+                          {entry.twitter_post.status === "failed" && <span className="text-destructive">X post failed: {entry.twitter_post.error || "Please try again"}</span>}
                         </p>
                       )}
                       {entry.facebook_post && (
