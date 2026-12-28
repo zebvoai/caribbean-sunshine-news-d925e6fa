@@ -119,7 +119,7 @@ const EditArticlePage = () => {
   const [generatingExcerpt, setGeneratingExcerpt] = useState(false);
   const [originalPublishedAt, setOriginalPublishedAt] = useState<string | null>(null);
 
-  const { generate: generateSeo, accessDialog } = useSeoGenerator();
+  const { generate: generateSeo } = useSeoGenerator();
 
   const handleGenerateTitle = async () => {
     if (!body.trim() && !excerpt.trim()) {
@@ -311,7 +311,6 @@ const EditArticlePage = () => {
 
   return (
     <div className="p-4 sm:p-6 max-w-4xl">
-      {accessDialog}
       <div className="mb-6">
         <button
           onClick={() => navigate("/admin/articles")}

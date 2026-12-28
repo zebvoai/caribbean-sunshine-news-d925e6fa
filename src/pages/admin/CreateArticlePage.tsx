@@ -127,7 +127,7 @@ const CreateArticlePage = () => {
   const [generatingTitle, setGeneratingTitle] = useState(false);
   const [generatingExcerpt, setGeneratingExcerpt] = useState(false);
 
-  const { generate: generateSeo, accessDialog } = useSeoGenerator();
+  const { generate: generateSeo } = useSeoGenerator();
 
   const handleGenerateTitle = async () => {
     if (!body.trim() && !excerpt.trim()) {
@@ -291,7 +291,6 @@ const CreateArticlePage = () => {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 pb-12 sm:px-7 lg:px-8">
-      {accessDialog}
       <div data-article-actions className="sticky top-0 z-20 -mx-4 mb-7 border-b border-border/60 bg-background/95 px-4 py-4 backdrop-blur-xl sm:-mx-7 sm:px-7 lg:-mx-8 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
