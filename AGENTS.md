@@ -24,3 +24,5 @@
 - X auto-posting uses `_shared/twitterPost.ts` with independent `twitter` state and X-specific idempotency keys, wired into the same first-publication paths as Facebook; separate results prevent one platform's failure from suppressing the other.
 - CMS screens share one frame: `AdminPage`/`AdminPageHeader`/`AdminEmptyState` (src/components/admin/AdminPage.tsx) and the `.admin-page`, `.admin-title`, `.admin-subtitle` classes, so every admin screen keeps the same width, spacing and headings; sidebar badges come from `useAdminCounts`.
 - New and repaired AI calls use the server-only Lovable AI Gateway SDK; require server-verifiable staff access before inference so public callers cannot spend workspace credits.
+
+- SEO generation uses one password-verified `generate-seo` endpoint for both fields, AES-GCM one-hour sessions versioned to the current admin password, and atomic MongoDB sign-in counters; this preserves existing CMS login while protecting paid AI access.

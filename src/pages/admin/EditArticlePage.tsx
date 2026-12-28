@@ -6,7 +6,7 @@ import ImageUploader from "@/components/admin/ImageUploader";
 import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, ArrowLeft, History, Sparkles } from "lucide-react";
 import SeoCharCount from "@/components/admin/SeoCharCount";
-import { supabase } from "@/integrations/supabase/client";
+import { useSeoGenerator } from "@/hooks/useSeoGenerator";
 import { cn } from "@/lib/utils";
 import { mongoApi, MongoCategory, MongoAuthor, MongoTag } from "@/lib/mongoApi";
 
@@ -119,6 +119,8 @@ const EditArticlePage = () => {
   const [generatingExcerpt, setGeneratingExcerpt] = useState(false);
   const [originalPublishedAt, setOriginalPublishedAt] = useState<string | null>(null);
 
+  const { generate: generateSeo, accessDialog } = useSeoGenerator();
+
   const handleGenerateTitle = async () => {
     if (!body.trim() && !excerpt.trim()) {
       toast.error("Add article body or excerpt first");
@@ -126,11 +128,8 @@ const EditArticlePage = () => {
     }
     setGeneratingTitle(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-seo", {
-        body: { title: "", excerpt: excerpt.trim(), body },
-      });
-      if (error) throw error;
-      if (data?.meta_title) setTitle(data.meta_title.substring(0, 60));
+      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body });
+      setTitle(data.meta_title);
       toast.success("Title generated!");
     } catch (err: any) {
       toast.error(err.message || "Failed to generate title");
@@ -146,11 +145,8 @@ const EditArticlePage = () => {
     }
     setGeneratingExcerpt(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-excerpt", {
-        body: { title: title.trim(), body },
-      });
-      if (error) throw error;
-      if (data?.excerpt) setExcerpt(data.excerpt.substring(0, 160));
+      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body });
+      setExcerpt(data.meta_description);
       toast.success("Excerpt generated!");
     } catch (err: any) {
       toast.error(err.message || "Failed to generate excerpt");
@@ -315,6 +311,7 @@ const EditArticlePage = () => {
 
   return (
     <div className="p-4 sm:p-6 max-w-4xl">
+      {accessDialog}
       <div className="mb-6">
         <button
           onClick={() => navigate("/admin/articles")}
@@ -346,7 +343,7 @@ const EditArticlePage = () => {
               <button
                 type="button"
                 onClick={handleGenerateTitle}
-                disabled={generatingTitle}
+                disabled={generatingTitle || generatingExcerpt}
                 className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-secondary hover:bg-secondary/10 rounded-lg transition-colors disabled:opacity-50"
               >
                 {generatingTitle ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
@@ -396,7 +393,7 @@ const EditArticlePage = () => {
               <button
                 type="button"
                 onClick={handleGenerateExcerpt}
-                disabled={generatingExcerpt}
+                disabled={generatingTitle || generatingExcerpt}
                 className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-secondary hover:bg-secondary/10 rounded-lg transition-colors disabled:opacity-50"
               >
                 {generatingExcerpt ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}

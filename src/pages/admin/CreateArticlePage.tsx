@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { useSeoGenerator } from "@/hooks/useSeoGenerator";
 import { toast } from "sonner";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
@@ -127,6 +127,8 @@ const CreateArticlePage = () => {
   const [generatingTitle, setGeneratingTitle] = useState(false);
   const [generatingExcerpt, setGeneratingExcerpt] = useState(false);
 
+  const { generate: generateSeo, accessDialog } = useSeoGenerator();
+
   const handleGenerateTitle = async () => {
     if (!body.trim() && !excerpt.trim()) {
       toast.error("Add article body or excerpt first");
@@ -134,11 +136,8 @@ const CreateArticlePage = () => {
     }
     setGeneratingTitle(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-seo", {
-        body: { title: "", excerpt: excerpt.trim(), body },
-      });
-      if (error) throw error;
-      if (data?.meta_title) setTitle(data.meta_title.substring(0, 60));
+      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body });
+      setTitle(data.meta_title);
       toast.success("Title generated!");
     } catch (err: any) {
       toast.error(err.message || "Failed to generate title");
@@ -154,11 +153,8 @@ const CreateArticlePage = () => {
     }
     setGeneratingExcerpt(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-excerpt", {
-        body: { title: title.trim(), body },
-      });
-      if (error) throw error;
-      if (data?.excerpt) setExcerpt(data.excerpt.substring(0, 160));
+      const data = await generateSeo({ title: title.trim(), excerpt: excerpt.trim(), body });
+      setExcerpt(data.meta_description);
       toast.success("Excerpt generated!");
     } catch (err: any) {
       toast.error(err.message || "Failed to generate excerpt");
@@ -295,6 +291,7 @@ const CreateArticlePage = () => {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 pb-12 sm:px-7 lg:px-8">
+      {accessDialog}
       <div data-article-actions className="sticky top-0 z-20 -mx-4 mb-7 border-b border-border/60 bg-background/95 px-4 py-4 backdrop-blur-xl sm:-mx-7 sm:px-7 lg:-mx-8 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -349,7 +346,7 @@ const CreateArticlePage = () => {
               <button
                 type="button"
                 onClick={handleGenerateTitle}
-                disabled={generatingTitle}
+                disabled={generatingTitle || generatingExcerpt}
                 className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-secondary hover:bg-secondary/10 rounded-lg transition-colors disabled:opacity-50"
               >
                 {generatingTitle ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
@@ -403,7 +400,7 @@ const CreateArticlePage = () => {
               <button
                 type="button"
                 onClick={handleGenerateExcerpt}
-                disabled={generatingExcerpt}
+                disabled={generatingTitle || generatingExcerpt}
                 className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold text-secondary hover:bg-secondary/10 rounded-lg transition-colors disabled:opacity-50"
               >
                 {generatingExcerpt ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}

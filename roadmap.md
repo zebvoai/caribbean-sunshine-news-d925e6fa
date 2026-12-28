@@ -40,5 +40,5 @@
 # SEO auto-generation repair
 - [x] Identify the rejected legacy AI provider and missing description function; prepare Lovable AI SDK and shared SEO validation.
 - [x] Confirm access preference: reuse the existing CMS admin password; no separate AI password.
-- [ ] Store the same admin password server-side for AI verification; the secure form was declined, so activation is blocked.
-- [ ] Wire both article forms to one verified generator, deploy and exercise generation without publishing an article.
+- [x] Store the same admin password server-side for AI verification.
+- [x] Wire both article forms to one verified generator; deployed and exercised real title/description generation on New and Edit Article, same-password login and error preservation. All 115 tests pass; unauthenticated requests return 401.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AI_SESSION_KEY, unlockSeoAi } from "@/lib/seoGenerator";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,9 @@ const AdminLoginPage = () => {
     const normalizedInputPassword = password.trim();
 
     if (normalizedInputId === normalizedEnvId && normalizedInputPassword === ENV_PASSWORD) {
+      sessionStorage.removeItem(AI_SESSION_KEY);
+      // Keep existing CMS sign-in unchanged; obtain a separately verified AI session.
+      try { await unlockSeoAi(normalizedInputPassword); } catch { /* AI can be confirmed later without blocking CMS access. */ }
       sessionStorage.setItem("admin_authenticated", "true");
       navigate("/admin");
     } else {

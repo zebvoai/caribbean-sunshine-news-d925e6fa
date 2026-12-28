@@ -158,6 +158,7 @@ const AdminSidebar = ({ collapsed, onToggle, onNavigate }: AdminSidebarProps) =>
 
   const handleLogout = () => {
     sessionStorage.removeItem("admin_authenticated");
+    sessionStorage.removeItem("cms_ai_session");
     onNavigate?.();
     navigate("/admin/login");
   };
