@@ -36,3 +36,8 @@
 - [x] New sidebar (New Article, live counts, View website, remembered collapse) and top bar with story search.
 - [x] Dashboard rebuilt around what needs attention; Articles list with thumbnails, archive search, category filter and Load older stories.
 - [x] Checked every screen on desktop and phone in the preview with real data (read-only).
+
+# SEO auto-generation repair
+- [x] Identify the rejected legacy AI provider and missing description function; prepare Lovable AI SDK and shared SEO validation.
+- [ ] Confirm staff verification choice before enabling paid AI requests.
+- [ ] Wire both article forms to one verified generator, deploy and exercise generation without publishing an article.
