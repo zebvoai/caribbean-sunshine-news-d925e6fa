@@ -516,7 +516,7 @@ const EditArticlePage = () => {
                 </button>
               ))}
               {availableTags.length === 0 && (
-                <p className="text-xs text-muted-foreground">No tags created yet. Go to Tags in the sidebar to create some.</p>
+                <p className="text-xs text-muted-foreground">No tags available.</p>
               )}
             </div>
           </div>

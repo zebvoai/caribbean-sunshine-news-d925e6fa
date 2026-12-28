@@ -7,8 +7,6 @@ import {
   FileStack,
   Zap,
   Radio,
-  Tags,
-  Settings,
   BarChart2,
   Calendar,
   Trash2,
@@ -16,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
-  Newspaper,
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -33,12 +30,9 @@ const contentNav = [
   { title: "Pages", url: "/admin/pages", icon: FileStack },
   { title: "Breaking News", url: "/admin/breaking", icon: Zap },
   { title: "Live Updates", url: "/admin/live", icon: Radio },
-  { title: "Google News", url: "/admin/google-news", icon: Newspaper },
-  { title: "Tags", url: "/admin/tags", icon: Tags },
 ];
 
 const settingsNav = [
-  { title: "Site Settings", url: "/admin/settings", icon: Settings },
   { title: "Analytics", url: "/admin/analytics", icon: BarChart2 },
   { title: "Schedule", url: "/admin/schedule", icon: Calendar },
   { title: "Recycle Bin", url: "/admin/trash", icon: Trash2 },

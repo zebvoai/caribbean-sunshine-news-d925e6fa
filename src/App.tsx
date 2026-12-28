@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import DelayedLoader from "./components/DelayedLoader";
 import ScrollToTop from "./components/ScrollToTop";
 import AdsRouteControl from "./components/AdsRouteControl";
@@ -55,14 +55,11 @@ const AdminAuthorsPage = A(() => import("./pages/admin/AdminAuthorsPage"));
 const AdminCategoriesPage = A(() => import("./pages/admin/AdminCategoriesPage"));
 const AdminPagesPage = A(() => import("./pages/admin/AdminPagesPage"));
 const AdminBreakingNewsPage = A(() => import("./pages/admin/AdminBreakingNewsPage"));
-const AdminTagsPage = A(() => import("./pages/admin/AdminTagsPage"));
-const AdminSettingsPage = A(() => import("./pages/admin/AdminSettingsPage"));
 const AdminAnalyticsPage = A(() => import("./pages/admin/AdminAnalyticsPage"));
 const AdminLiveUpdatesPage = A(() => import("./pages/admin/AdminLiveUpdatesPage"));
 const AdminSchedulePage = A(() => import("./pages/admin/AdminSchedulePage"));
 const AdminTrashPage = A(() => import("./pages/admin/AdminTrashPage"));
 const AdminBackupPage = A(() => import("./pages/admin/AdminBackupPage"));
-const AdminGoogleNewsPage = A(() => import("./pages/admin/AdminGoogleNewsPage"));
 
 const queryClient = new QueryClient();
 
@@ -109,14 +106,14 @@ const App = () => {
               <Route path="categories" element={<AdminCategoriesPage />} />
               <Route path="pages" element={<AdminPagesPage />} />
               <Route path="breaking" element={<AdminBreakingNewsPage />} />
-              <Route path="tags" element={<AdminTagsPage />} />
+              <Route path="tags" element={<Navigate to="/admin/articles" replace />} />
               <Route path="live" element={<AdminLiveUpdatesPage />} />
-              <Route path="settings" element={<AdminSettingsPage />} />
+              <Route path="settings" element={<Navigate to="/admin/articles" replace />} />
               <Route path="analytics" element={<AdminAnalyticsPage />} />
               <Route path="schedule" element={<AdminSchedulePage />} />
               <Route path="trash" element={<AdminTrashPage />} />
               <Route path="backup" element={<AdminBackupPage />} />
-              <Route path="google-news" element={<AdminGoogleNewsPage />} />
+              <Route path="google-news" element={<Navigate to="/admin/articles" replace />} />
             </Route>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="/:eventSlug" element={<EventRoute />} />

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Bell, Search, Menu, X, FileText, Tag, Users, FolderOpen, Settings, LayoutDashboard, Zap, Radio, Calendar, Trash2, BarChart3, BookOpen, ArrowRight } from "lucide-react";
+import { Bell, Search, Menu, X, FileText, Users, FolderOpen, LayoutDashboard, Zap, Radio, Calendar, Trash2, BarChart3, BookOpen, ArrowRight } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 interface AdminTopBarProps {
@@ -15,8 +15,6 @@ const routeTitles: Record<string, string> = {
   "/admin/pages": "Pages",
   "/admin/breaking": "Breaking News",
   "/admin/live": "Live Updates",
-  "/admin/tags": "Tags",
-  "/admin/settings": "Site Settings",
   "/admin/analytics": "Analytics",
   "/admin/schedule": "Schedule",
   "/admin/trash": "Recycle Bin",
@@ -39,8 +37,6 @@ const searchItems: SearchItem[] = [
   { label: "Pages", path: "/admin/pages", icon: BookOpen, keywords: ["static", "about", "contact"], group: "Content" },
   { label: "Breaking News", path: "/admin/breaking", icon: Zap, keywords: ["urgent", "alert"], group: "Content" },
   { label: "Live Updates", path: "/admin/live", icon: Radio, keywords: ["blog", "realtime"], group: "Content" },
-  { label: "Tags", path: "/admin/tags", icon: Tag, keywords: ["labels", "organize"], group: "Content" },
-  { label: "Site Settings", path: "/admin/settings", icon: Settings, keywords: ["config", "preferences"], group: "System" },
   { label: "Analytics", path: "/admin/analytics", icon: BarChart3, keywords: ["stats", "views", "traffic"], group: "System" },
   { label: "Schedule", path: "/admin/schedule", icon: Calendar, keywords: ["publish", "queue"], group: "System" },
   { label: "Recycle Bin", path: "/admin/trash", icon: Trash2, keywords: ["deleted", "restore"], group: "System" },
