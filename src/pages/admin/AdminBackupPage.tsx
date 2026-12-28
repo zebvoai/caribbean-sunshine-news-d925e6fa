@@ -48,7 +48,7 @@ const AdminBackupPage = () => {
       if (error) throw error;
       setPreview(data);
     } catch (err: any) {
-      toast.error(err.message || "Failed to load preview");
+      toast.error("Couldn't check how many images are waiting. Try Refresh in a moment.");
     }
   };
 
@@ -79,11 +79,11 @@ const AdminBackupPage = () => {
   const isRunning = job?.status === "running";
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6 font-body">
+    <div className="admin-page space-y-6">
       <header>
-        <h1 className="font-display text-3xl font-bold text-foreground">Image Backup</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Mirrors every article cover, body image, and author avatar to the backup Supabase storage. The job runs server-side — you can close this page and it will keep going.
+        <h1 className="admin-title">Image Backup</h1>
+        <p className="admin-subtitle">
+          Mirrors every article cover, body image, and author avatar to backup storage, so photos stay available. It keeps running after you close this page.
         </p>
       </header>
 

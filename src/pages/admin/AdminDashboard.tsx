@@ -1,252 +1,287 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  FileText, Eye, Users, TrendingUp, PlusCircle, Clock,
-  ArrowUpRight, Activity, Zap, Radio, Calendar, BarChart2,
-  Sparkles, ArrowRight,
+  FileText, Eye, PenLine, Zap, Radio, Calendar, ArrowRight, ExternalLink,
+  FilePen, AlertTriangle, CheckCircle2, TrendingUp, ImageOff, Newspaper,
 } from "lucide-react";
+import type { ElementType } from "react";
+import { formatDistanceToNow } from "date-fns";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
 import { cn } from "@/lib/utils";
-import { formatDistanceToNow } from "date-fns";
+import { AdminBadge, AdminEmptyState, AdminPage } from "@/components/admin/AdminPage";
+import { compactNumber, dominicaHour, dominicaToday, formatAdminDate } from "@/lib/adminFormat";
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const Thumb = ({ article }: { article: MongoArticle }) =>
+  article.cover_image_url ? (
+    <img src={article.cover_image_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-16 flex-shrink-0 rounded-lg bg-muted object-cover" />
+  ) : (
+    <span className="flex h-12 w-16 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground/50">
+      <ImageOff className="h-4 w-4" />
+    </span>
+  );
+
+const Panel = ({ title, icon: Icon, action, children, className }: { title: string; icon: ElementType; action?: React.ReactNode; children: React.ReactNode; className?: string }) => (
+  <section className={cn("rounded-2xl border border-border bg-card", className)}>
+    <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <h2 className="flex items-center gap-2 font-heading text-base font-bold text-foreground">
+        <Icon className="h-4 w-4 text-primary" />
+        {title}
+      </h2>
+      {action}
+    </div>
+    {children}
+  </section>
+);
 
 const AdminDashboard = () => {
-  const navigate = useNavigate();
-
-  const { data: allArticles = [] } = useQuery({
+  const { data: allArticles = [], isLoading } = useQuery({
     queryKey: ["dashboard-all-articles"],
     queryFn: () => mongoApi.getAdminArticles(500),
     staleTime: 60 * 1000,
   });
 
-  const { data: allAuthors = [] } = useQuery({
-    queryKey: ["dashboard-all-authors"],
-    queryFn: () => mongoApi.getAuthors(),
+  const { data: liveUpdates = [] } = useQuery({
+    queryKey: ["admin-live-updates"],
+    queryFn: () => mongoApi.getLiveUpdates(),
     staleTime: 60 * 1000,
   });
 
-  const articles = allArticles.slice(0, 5);
-  const totalArticles = allArticles.length;
-  const totalViews = allArticles.reduce((sum, a) => sum + (a.view_count || 0), 0);
-  const totalAuthors = allAuthors.length;
-  const publishedCount = allArticles.filter((a) => a.publication_status === "published").length;
+  const now = Date.now();
+  const published = allArticles.filter((a) => a.publication_status === "published");
+  const drafts = allArticles.filter((a) => a.publication_status === "draft");
+  const scheduled = allArticles
+    .filter((a) => a.publication_status === "scheduled")
+    .sort((a, b) => new Date(a.scheduled_for || 0).getTime() - new Date(b.scheduled_for || 0).getTime());
+  const thisWeek = published.filter((a) => a.published_at && now - new Date(a.published_at).getTime() < WEEK_MS);
+  const weekViews = thisWeek.reduce((sum, a) => sum + (a.view_count || 0), 0);
+  const failedShares = published.filter((a) => a.facebook_post?.status === "failed" || a.twitter_post?.status === "failed");
+  const activeLive = liveUpdates.filter((l) => l.is_live);
+  const topStories = [...thisWeek].sort((a, b) => (b.view_count || 0) - (a.view_count || 0)).slice(0, 5);
+  const latest = [...allArticles]
+    .sort((a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime())
+    .slice(0, 7);
 
-  const formatViews = (v: number) => v >= 1000 ? `${(v / 1000).toFixed(1)}K` : String(v);
+  const hour = dominicaHour();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
-  const statCards = [
-    { label: "Total Articles", value: String(totalArticles), icon: FileText, color: "text-secondary", bgColor: "bg-secondary/8", borderColor: "border-secondary/15" },
-    { label: "Total Views", value: formatViews(totalViews), icon: Eye, color: "text-primary", bgColor: "bg-primary/8", borderColor: "border-primary/15" },
-    { label: "Authors", value: String(totalAuthors), icon: Users, color: "text-violet-600", bgColor: "bg-violet-50", borderColor: "border-violet-200/50" },
-    { label: "Published", value: String(publishedCount), icon: TrendingUp, color: "text-amber-600", bgColor: "bg-amber-50", borderColor: "border-amber-200/50" },
+  const stats = [
+    { label: "Published this week", value: String(thisWeek.length), icon: Newspaper, to: "/admin/articles" },
+    { label: "Views on this week’s stories", value: compactNumber(weekViews), icon: Eye, to: "/admin/analytics" },
+    { label: "Drafts in progress", value: String(drafts.length), icon: FilePen, to: "/admin/articles?status=draft" },
+    { label: "Scheduled", value: String(scheduled.length), icon: Calendar, to: "/admin/schedule" },
   ];
 
-  const quickActions = [
-    { label: "New Article", description: "Write & publish", icon: FileText, path: "/admin/articles/create", accent: true },
-    { label: "Breaking News", description: "Set alerts", icon: Zap, path: "/admin/breaking" },
-    { label: "Live Update", description: "Real-time coverage", icon: Radio, path: "/admin/live" },
-    { label: "Schedule", description: "Queue articles", icon: Calendar, path: "/admin/schedule" },
-  ];
-
-  const recentActivity = allArticles
-    .sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime())
-    .slice(0, 8)
-    .map((a) => {
-      const type = a.is_breaking
-        ? "breaking"
-        : a.publication_status === "published"
-        ? "publish"
-        : a.publication_status === "scheduled"
-        ? "scheduled"
-        : "edit";
-
-      const action = a.is_breaking
-        ? "Breaking"
-        : a.publication_status === "published"
-        ? "Published"
-        : a.publication_status === "scheduled"
-        ? "Scheduled"
-        : "Draft";
-
-      const time = formatDistanceToNow(new Date(a.updated_at || a.created_at || new Date()), { addSuffix: false });
-
-      return { id: a.id, action, subject: a.title, time, type };
+  const attention: { key: string; icon: ElementType; tone: "live" | "warn" | "info"; title: string; detail: string; to: string; cta: string }[] = [];
+  activeLive.forEach((l) =>
+    attention.push({ key: `live-${l.id}`, icon: Radio, tone: "live", title: "Live coverage is running", detail: l.title, to: "/admin/live", cta: "Post an update" }),
+  );
+  if (failedShares.length > 0)
+    attention.push({
+      key: "shares", icon: AlertTriangle, tone: "warn",
+      title: `${failedShares.length} ${failedShares.length === 1 ? "story" : "stories"} did not reach social media`,
+      detail: failedShares[0].title, to: "/admin/articles", cta: "Review",
+    });
+  if (scheduled[0])
+    attention.push({
+      key: "scheduled", icon: Calendar, tone: "info",
+      title: `Next scheduled story: ${formatAdminDate(scheduled[0].scheduled_for)}`,
+      detail: scheduled[0].title, to: "/admin/schedule", cta: "Open schedule",
+    });
+  if (drafts.length > 0)
+    attention.push({
+      key: "drafts", icon: FilePen, tone: "info",
+      title: `${drafts.length} ${drafts.length === 1 ? "draft is" : "drafts are"} waiting to be finished`,
+      detail: drafts[0].title || "Untitled draft", to: "/admin/articles?status=draft", cta: "Continue writing",
     });
 
-  const typeColors: Record<string, string> = {
-    publish: "bg-primary/10 text-primary border border-primary/15",
-    edit: "bg-muted text-muted-foreground border border-border/60",
-    scheduled: "bg-secondary/10 text-secondary border border-secondary/15",
-    breaking: "bg-destructive/10 text-destructive border border-destructive/15",
-  };
+  const quickActions = [
+    { label: "Write a story", description: "Start a new article", icon: PenLine, to: "/admin/articles/create" },
+    { label: "Go live", description: "Start or update live coverage", icon: Radio, to: "/admin/live" },
+    { label: "Breaking news", description: "Manage the ticker", icon: Zap, to: "/admin/breaking" },
+    { label: "Schedule a story", description: "Publish automatically later", icon: Calendar, to: "/admin/schedule" },
+  ];
 
   return (
-    <div className="p-5 sm:p-8 max-w-[1200px]">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+    <AdminPage>
+      {/* Greeting */}
+      <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-heading font-bold text-foreground tracking-tight">Dashboard</h1>
-          <p className="text-[13px] text-muted-foreground/70 mt-1 font-body">Overview of your editorial operations</p>
+          <p className="font-body text-sm font-medium text-muted-foreground">{dominicaToday()} · Dominica time (AST)</p>
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground">{greeting}</h1>
         </div>
-        <button
-          onClick={() => navigate("/admin/articles/create")}
-          className="hidden sm:flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground text-[13px] font-semibold rounded-xl hover:bg-primary/90 transition-all shadow-sm hover:shadow-md"
-        >
-          <PlusCircle className="h-4 w-4" />
-          New Article
-        </button>
+        <div className="flex items-center gap-2">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 font-body text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            <ExternalLink className="h-4 w-4" /> View website
+          </a>
+          <Link
+            to="/admin/articles/create"
+            className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-body text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+          >
+            <PenLine className="h-4 w-4" /> New Article
+          </Link>
+        </div>
       </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {statCards.map((stat) => (
-          <div
+      {/* Stats */}
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {stats.map((stat) => (
+          <Link
             key={stat.label}
-            className={cn(
-              "bg-card border rounded-2xl px-5 py-4 flex items-center gap-4 transition-all hover:shadow-sm",
-              stat.borderColor
-            )}
+            to={stat.to}
+            className="group rounded-2xl border border-border bg-card p-4 transition-all hover:border-primary/30 hover:shadow-md sm:p-5"
           >
-            <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", stat.bgColor)}>
-              <stat.icon className={cn("h-[18px] w-[18px]", stat.color)} />
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <stat.icon className="h-[18px] w-[18px]" />
+              </span>
+              <ArrowRight className="h-4 w-4 text-muted-foreground/40 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
             </div>
-            <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground/60 font-body font-medium truncate uppercase tracking-wide">{stat.label}</p>
-              <span className="text-2xl font-heading font-bold text-foreground leading-tight tabular-nums">{stat.value}</span>
-            </div>
-          </div>
+            {isLoading ? (
+              <div className="skeleton-shimmer mt-4 h-8 w-16 rounded-lg" />
+            ) : (
+              <p className="mt-4 font-heading text-3xl font-bold leading-none tabular-nums text-foreground" data-testid={`stat-${stat.label}`}>{stat.value}</p>
+            )}
+            <p className="mt-2 font-body text-sm text-muted-foreground">{stat.label}</p>
+          </Link>
         ))}
       </div>
 
-      {/* Main grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Quick Actions */}
-        <div className="bg-card border border-border/60 rounded-2xl p-5">
-          <h2 className="text-[11px] font-body font-bold text-muted-foreground/50 uppercase tracking-[0.15em] mb-4 flex items-center gap-2">
-            <Activity className="h-3.5 w-3.5" />
-            Quick Actions
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5">
-            {quickActions.map((action) => (
-              <button
-                key={action.label}
-                onClick={() => navigate(action.path)}
-                className={cn(
-                  "flex flex-col items-start gap-1.5 px-4 py-3.5 rounded-xl text-left transition-all duration-200 border group",
-                  action.accent
-                    ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90 shadow-sm"
-                    : "bg-muted/20 text-foreground border-border/40 hover:bg-muted/50 hover:border-border"
-                )}
-              >
-                <action.icon className={cn("h-4 w-4", action.accent ? "" : "text-muted-foreground")} />
-                <div>
-                  <span className="text-[13px] font-semibold font-body block leading-tight">{action.label}</span>
-                  <span className={cn(
-                    "text-[10px] font-body leading-tight",
-                    action.accent ? "opacity-70" : "text-muted-foreground/60"
-                  )}>{action.description}</span>
-                </div>
-              </button>
-            ))}
-          </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          {/* Needs attention */}
+          <Panel title="Needs your attention" icon={CheckCircle2}>
+            {isLoading ? (
+              <div className="space-y-3 p-5">
+                <div className="skeleton-shimmer h-14 rounded-xl" />
+                <div className="skeleton-shimmer h-14 rounded-xl" />
+              </div>
+            ) : attention.length === 0 ? (
+              <p className="flex items-center gap-2 px-5 py-6 font-body text-sm text-muted-foreground">
+                <CheckCircle2 className="h-4 w-4 text-primary" /> You're all caught up — nothing is waiting on you.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {attention.map((item) => (
+                  <li key={item.key}>
+                    <Link to={item.to} className="group flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-muted/50">
+                      <span
+                        className={cn(
+                          "flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl",
+                          item.tone === "info" ? "bg-secondary/10 text-secondary" : "bg-destructive/10 text-destructive",
+                        )}
+                      >
+                        <item.icon className={cn("h-[18px] w-[18px]", item.tone === "live" && "animate-pulse")} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-body text-sm font-semibold text-foreground">{item.title}</span>
+                        <span className="block truncate font-body text-sm text-muted-foreground">{item.detail}</span>
+                      </span>
+                      <span className="hidden flex-shrink-0 items-center gap-1 font-body text-sm font-semibold text-primary sm:flex">
+                        {item.cta} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          {/* Recently worked on */}
+          <Panel
+            title="Recently worked on"
+            icon={FileText}
+            action={<Link to="/admin/articles" className="flex items-center gap-1 font-body text-sm font-semibold text-primary hover:underline">All articles <ArrowRight className="h-3.5 w-3.5" /></Link>}
+          >
+            {isLoading ? (
+              <div className="space-y-3 p-5">
+                {[...Array(5)].map((_, i) => <div key={i} className="skeleton-shimmer h-12 rounded-xl" />)}
+              </div>
+            ) : latest.length === 0 ? (
+              <div className="p-5">
+                <AdminEmptyState icon={FileText} title="No stories yet" description="Your newest work will appear here." />
+              </div>
+            ) : (
+              <ul className="divide-y divide-border">
+                {latest.map((a) => (
+                  <li key={a.id}>
+                    <Link to={`/admin/articles/edit/${a.id}`} className="group flex items-center gap-3.5 px-5 py-3 transition-colors hover:bg-muted/50">
+                      <Thumb article={a} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-body text-sm font-semibold text-foreground group-hover:text-primary">{a.title || "Untitled draft"}</span>
+                        <span className="mt-0.5 flex items-center gap-2 font-body text-xs text-muted-foreground">
+                          <span>Edited {formatDistanceToNow(new Date(a.updated_at || a.created_at || now), { addSuffix: true })}</span>
+                          {a.publication_status === "published" && (
+                            <span className="flex items-center gap-1"><Eye className="h-3 w-3" />{(a.view_count || 0).toLocaleString()}</span>
+                          )}
+                        </span>
+                      </span>
+                      <span className="flex flex-shrink-0 items-center gap-1.5">
+                        {a.is_breaking && <AdminBadge tone="breaking">Breaking</AdminBadge>}
+                        <AdminBadge tone={a.publication_status}>{a.publication_status}</AdminBadge>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
         </div>
 
-        {/* Recent Activity */}
-        <div className="lg:col-span-2 bg-card border border-border/60 rounded-2xl p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[11px] font-body font-bold text-muted-foreground/50 uppercase tracking-[0.15em] flex items-center gap-2">
-              <Clock className="h-3.5 w-3.5" />
-              Recent Activity
-            </h2>
-            <button onClick={() => navigate("/admin/articles")} className="text-[11px] text-primary hover:text-primary/80 font-semibold font-body flex items-center gap-1 transition-colors">
-              View all <ArrowUpRight className="h-3 w-3" />
-            </button>
-          </div>
-          {recentActivity.length === 0 ? (
-            <div className="py-12 text-center">
-              <Sparkles className="h-8 w-8 text-muted-foreground/20 mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground/50 font-body">No recent activity</p>
-            </div>
-          ) : (
-            <div className="space-y-0">
-              {recentActivity.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center gap-3 py-2.5 cursor-pointer hover:bg-muted/20 -mx-2 px-2 rounded-xl transition-all duration-200 group"
-                  onClick={() => navigate(`/admin/articles/edit/${item.id}`)}
-                >
-                  <span className={cn("text-[10px] font-bold px-2 py-1 rounded-lg whitespace-nowrap", typeColors[item.type] || "bg-muted text-muted-foreground")}>
-                    {item.action}
-                  </span>
-                  <p className="text-[13px] text-foreground truncate flex-1 min-w-0 font-body font-medium group-hover:text-primary transition-colors">{item.subject}</p>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <span className="text-[11px] text-muted-foreground/50 tabular-nums font-body">{item.time}</span>
-                    <ArrowRight className="h-3 w-3 text-muted-foreground/20 group-hover:text-primary/50 transition-colors" />
-                  </div>
-                </div>
+        <div className="space-y-5">
+          {/* Quick actions */}
+          <Panel title="Quick actions" icon={Zap}>
+            <ul className="p-2">
+              {quickActions.map((action) => (
+                <li key={action.label}>
+                  <Link to={action.to} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted">
+                    <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-muted text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                      <action.icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-body text-sm font-semibold text-foreground">{action.label}</span>
+                      <span className="block font-body text-xs text-muted-foreground">{action.description}</span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground/40 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
+                  </Link>
+                </li>
               ))}
-            </div>
-          )}
+            </ul>
+          </Panel>
+
+          {/* Top stories */}
+          <Panel title="Most read this week" icon={TrendingUp}>
+            {isLoading ? (
+              <div className="space-y-3 p-5">
+                {[...Array(4)].map((_, i) => <div key={i} className="skeleton-shimmer h-9 rounded-lg" />)}
+              </div>
+            ) : topStories.length === 0 ? (
+              <p className="px-5 py-6 font-body text-sm text-muted-foreground">No stories published in the last 7 days.</p>
+            ) : (
+              <ol className="divide-y divide-border">
+                {topStories.map((a, i) => (
+                  <li key={a.id}>
+                    <Link to={`/admin/articles/edit/${a.id}`} className="group flex items-start gap-3 px-5 py-3 transition-colors hover:bg-muted/50">
+                      <span className="w-5 flex-shrink-0 font-heading text-lg font-bold leading-6 text-muted-foreground/50">{i + 1}</span>
+                      <span className="min-w-0 flex-1 font-body text-sm font-medium leading-snug text-foreground line-clamp-2 group-hover:text-primary">{a.title}</span>
+                      <span className="flex flex-shrink-0 items-center gap-1 font-body text-xs font-semibold tabular-nums text-muted-foreground">
+                        <Eye className="h-3 w-3" />{compactNumber(a.view_count || 0)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
         </div>
       </div>
-
-      {/* Recent articles preview */}
-      {articles.length > 0 && (
-        <div className="mt-5 bg-card border border-border/60 rounded-2xl p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[11px] font-body font-bold text-muted-foreground/50 uppercase tracking-[0.15em] flex items-center gap-2">
-              <FileText className="h-3.5 w-3.5" />
-              Latest Articles
-            </h2>
-            <button
-              onClick={() => navigate("/admin/articles")}
-              className="text-[11px] text-primary hover:text-primary/80 font-semibold font-body flex items-center gap-1 transition-colors"
-            >
-              Manage <ArrowUpRight className="h-3 w-3" />
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[13px] font-body">
-              <thead>
-                <tr className="border-b border-border/40 text-muted-foreground/50">
-                  <th className="text-left py-2.5 pr-4 font-semibold text-[11px] uppercase tracking-wide">Title</th>
-                  <th className="text-left py-2.5 pr-4 font-semibold text-[11px] uppercase tracking-wide hidden sm:table-cell">Status</th>
-                  <th className="text-left py-2.5 pr-4 font-semibold text-[11px] uppercase tracking-wide hidden md:table-cell">Category</th>
-                  <th className="text-right py-2.5 font-semibold text-[11px] uppercase tracking-wide">Views</th>
-                </tr>
-              </thead>
-              <tbody>
-                {articles.slice(0, 5).map((article: any) => (
-                  <tr
-                    key={article.id || article._id}
-                    className="hover:bg-muted/20 cursor-pointer transition-colors border-b border-border/20 last:border-b-0 group"
-                    onClick={() => navigate(`/admin/articles/edit/${article.id || article._id}`)}
-                  >
-                    <td className="py-3 pr-4 text-foreground font-medium truncate max-w-[250px] group-hover:text-primary transition-colors">{article.title}</td>
-                    <td className="py-3 pr-4 hidden sm:table-cell">
-                      <span className={cn(
-                        "text-[10px] font-bold px-2 py-1 rounded-lg border",
-                        article.publication_status === "published"
-                          ? "bg-primary/8 text-primary border-primary/15"
-                          : article.publication_status === "scheduled"
-                          ? "bg-secondary/8 text-secondary border-secondary/15"
-                          : "bg-muted text-muted-foreground border-border/40"
-                      )}>
-                        {article.publication_status || "draft"}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-4 text-muted-foreground/60 hidden md:table-cell truncate max-w-[120px]">
-                      {article.primary_category?.name || "—"}
-                    </td>
-                    <td className="py-3 text-right tabular-nums text-muted-foreground/60">
-                      {(article.view_count || 0).toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+    </AdminPage>
   );
 };
 

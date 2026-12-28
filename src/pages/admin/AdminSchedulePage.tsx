@@ -272,7 +272,7 @@ const AdminSchedulePage = () => {
   // ─── Create view ────────────────────────────────────────────────────
   if (view === "create") {
     return (
-      <div className="p-4 sm:p-6 max-w-4xl">
+      <div className="admin-page max-w-4xl">
         <button
           onClick={() => { setView("list"); resetForm(); }}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
@@ -281,8 +281,8 @@ const AdminSchedulePage = () => {
         </button>
 
         <div className="mb-6">
-          <h1 className="text-2xl font-heading font-bold text-foreground">Schedule New Article</h1>
-          <p className="text-sm text-muted-foreground mt-1">Create an article that will be automatically published at your chosen date and time.</p>
+          <h1 className="admin-title">Schedule New Article</h1>
+          <p className="admin-subtitle">Create an article that will be automatically published at your chosen date and time.</p>
         </div>
 
         <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
@@ -422,15 +422,15 @@ const AdminSchedulePage = () => {
 
   // ─── List view ──────────────────────────────────────────────────────
   return (
-    <div className="p-4 sm:p-6">
+    <div className="admin-page">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-heading font-bold text-foreground flex items-center gap-2">
+          <h1 className="admin-title flex items-center gap-2.5">
             <Calendar className="h-5 w-5 text-primary" />
-            Scheduled Posts
+            Schedule
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Articles that will be automatically published at their scheduled time
+          <p className="admin-subtitle">
+            Stories queued to publish automatically at the time you choose.
           </p>
         </div>
         <Button onClick={() => setView("create")} className="gap-2">

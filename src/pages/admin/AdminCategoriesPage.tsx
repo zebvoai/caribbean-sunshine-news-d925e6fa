@@ -112,12 +112,12 @@ const AdminCategoriesPage = () => {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
+    <div className="admin-page">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-heading font-bold text-foreground">Categories</h1>
-          <p className="text-muted-foreground font-body mt-1">Manage article categories</p>
+          <h1 className="admin-title">Categories</h1>
+          <p className="admin-subtitle">The sections readers use to browse the site.</p>
         </div>
         <Button onClick={openCreate} className="gap-2 w-full sm:w-auto">
           <Plus className="h-4 w-4" /> New Category

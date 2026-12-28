@@ -250,7 +250,7 @@ const AdminLiveUpdatesPage = () => {
   // ─── Editor view ────────────────────────────────────────────────────
   if (view === "create" || view === "edit") {
     return (
-      <div className="p-4 sm:p-6 max-w-4xl">
+      <div className="admin-page max-w-4xl">
         <button
           onClick={() => { setView("list"); resetForm(); }}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
@@ -258,7 +258,7 @@ const AdminLiveUpdatesPage = () => {
           <ArrowLeft className="h-4 w-4" /> Back to Live Updates
         </button>
 
-        <h1 className="text-xl sm:text-2xl font-heading font-bold text-foreground mb-6">
+        <h1 className="admin-title mb-6">
           {view === "edit" ? "Edit Live Blog" : "Create Live Blog"}
         </h1>
 
@@ -525,15 +525,15 @@ const AdminLiveUpdatesPage = () => {
 
   // ─── List view ──────────────────────────────────────────────────────
   return (
-    <div className="p-4 sm:p-6">
+    <div className="admin-page">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-heading font-bold text-foreground flex items-center gap-2">
+          <h1 className="admin-title flex items-center gap-2.5">
             <Radio className="h-5 w-5 text-destructive" />
-            Live Blogs
+            Live Updates
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Create BBC-style live blogs with real-time timeline entries
+          <p className="admin-subtitle">
+            Run live coverage and post updates as a story develops.
           </p>
         </div>
         <Button onClick={openCreate} className="gap-2">

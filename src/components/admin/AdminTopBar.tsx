@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Bell, Search, Menu, X, FileText, Users, FolderOpen, LayoutDashboard, Zap, Radio, Calendar, Trash2, BarChart3, BookOpen, ArrowRight } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Search, Menu, X, FileText, Users, FolderOpen, LayoutDashboard, Zap, Radio, Calendar, Trash2,
+  BarChart3, BookOpen, CornerDownLeft, PenLine, HardDriveDownload, Loader2,
+} from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { mongoApi } from "@/lib/mongoApi";
+import { cn } from "@/lib/utils";
+import { AdminBadge } from "./AdminPage";
 
 interface AdminTopBarProps {
   onMenuToggle?: () => void;
@@ -9,7 +16,7 @@ interface AdminTopBarProps {
 const routeTitles: Record<string, string> = {
   "/admin": "Dashboard",
   "/admin/articles": "Articles",
-  "/admin/articles/create": "Create Article",
+  "/admin/articles/create": "New Article",
   "/admin/categories": "Categories",
   "/admin/authors": "Authors",
   "/admin/pages": "Pages",
@@ -18,48 +25,81 @@ const routeTitles: Record<string, string> = {
   "/admin/analytics": "Analytics",
   "/admin/schedule": "Schedule",
   "/admin/trash": "Recycle Bin",
+  "/admin/backup": "Image Backup",
 };
 
 interface SearchItem {
   label: string;
+  hint: string;
   path: string;
   icon: React.ElementType;
   keywords: string[];
-  group: string;
+  status?: string;
 }
 
 const searchItems: SearchItem[] = [
-  { label: "Dashboard", path: "/admin", icon: LayoutDashboard, keywords: ["home", "overview"], group: "Editorial" },
-  { label: "Articles", path: "/admin/articles", icon: FileText, keywords: ["posts", "content", "news"], group: "Editorial" },
-  { label: "Create Article", path: "/admin/articles/create", icon: FileText, keywords: ["new", "write", "compose"], group: "Editorial" },
-  { label: "Categories", path: "/admin/categories", icon: FolderOpen, keywords: ["topics", "sections"], group: "Editorial" },
-  { label: "Authors", path: "/admin/authors", icon: Users, keywords: ["writers", "contributors", "team"], group: "Editorial" },
-  { label: "Pages", path: "/admin/pages", icon: BookOpen, keywords: ["static", "about", "contact"], group: "Content" },
-  { label: "Breaking News", path: "/admin/breaking", icon: Zap, keywords: ["urgent", "alert"], group: "Content" },
-  { label: "Live Updates", path: "/admin/live", icon: Radio, keywords: ["blog", "realtime"], group: "Content" },
-  { label: "Analytics", path: "/admin/analytics", icon: BarChart3, keywords: ["stats", "views", "traffic"], group: "System" },
-  { label: "Schedule", path: "/admin/schedule", icon: Calendar, keywords: ["publish", "queue"], group: "System" },
-  { label: "Recycle Bin", path: "/admin/trash", icon: Trash2, keywords: ["deleted", "restore"], group: "System" },
+  { label: "New Article", hint: "Write a story", path: "/admin/articles/create", icon: PenLine, keywords: ["create", "write", "compose", "post"] },
+  { label: "Dashboard", hint: "Overview", path: "/admin", icon: LayoutDashboard, keywords: ["home", "overview"] },
+  { label: "Articles", hint: "All stories", path: "/admin/articles", icon: FileText, keywords: ["posts", "content", "news", "drafts"] },
+  { label: "Live Updates", hint: "Live coverage", path: "/admin/live", icon: Radio, keywords: ["blog", "realtime", "live"] },
+  { label: "Breaking News", hint: "Ticker stories", path: "/admin/breaking", icon: Zap, keywords: ["urgent", "alert", "ticker"] },
+  { label: "Schedule", hint: "Queued stories", path: "/admin/schedule", icon: Calendar, keywords: ["publish", "queue", "later"] },
+  { label: "Categories", hint: "Sections", path: "/admin/categories", icon: FolderOpen, keywords: ["topics", "sections"] },
+  { label: "Authors", hint: "Reporters", path: "/admin/authors", icon: Users, keywords: ["writers", "contributors", "team"] },
+  { label: "Pages", hint: "About, Privacy…", path: "/admin/pages", icon: BookOpen, keywords: ["static", "about", "contact"] },
+  { label: "Analytics", hint: "Views and trends", path: "/admin/analytics", icon: BarChart3, keywords: ["stats", "views", "traffic"] },
+  { label: "Recycle Bin", hint: "Deleted stories", path: "/admin/trash", icon: Trash2, keywords: ["deleted", "restore", "trash"] },
+  { label: "Image Backup", hint: "Photo copies", path: "/admin/backup", icon: HardDriveDownload, keywords: ["photos", "mirror"] },
 ];
+
+function useDebounced<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(id);
+  }, [value, delay]);
+  return debounced;
+}
 
 const AdminTopBar = ({ onMenuToggle }: AdminTopBarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const title = routeTitles[location.pathname] || "";
+  const title = routeTitles[location.pathname] || (location.pathname.startsWith("/admin/articles/edit") ? "Edit Article" : "");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filtered = query.trim()
+  const term = query.trim();
+  const debouncedTerm = useDebounced(term, 250);
+  const storySearchOn = searchOpen && debouncedTerm.length >= 2;
+
+  const { data: stories = [], isFetching: storiesLoading } = useQuery({
+    queryKey: ["admin-search-stories", debouncedTerm],
+    queryFn: () => mongoApi.getArticles({ status: "all", q: debouncedTerm, limit: 6 }),
+    enabled: storySearchOn,
+    staleTime: 30 * 1000,
+  });
+
+  const sections = term
     ? searchItems.filter((item) => {
-        const q = query.toLowerCase();
-        return (
-          item.label.toLowerCase().includes(q) ||
-          item.keywords.some((k) => k.includes(q))
-        );
+        const q = term.toLowerCase();
+        return item.label.toLowerCase().includes(q) || item.keywords.some((k) => k.includes(q));
       })
     : searchItems;
+
+  const storyItems: SearchItem[] = storySearchOn && term.length >= 2
+    ? stories.map((a) => ({
+        label: a.title,
+        hint: "Story",
+        path: `/admin/articles/edit/${a.id}`,
+        icon: FileText,
+        keywords: [],
+        status: a.publication_status,
+      }))
+    : [];
+
+  const results = [...storyItems, ...sections];
 
   const openSearch = useCallback(() => {
     setSearchOpen(true);
@@ -79,18 +119,14 @@ const AdminTopBar = ({ onMenuToggle }: AdminTopBarProps) => {
         if (searchOpen) closeSearch();
         else openSearch();
       }
-      if (e.key === "Escape" && searchOpen) {
-        closeSearch();
-      }
+      if (e.key === "Escape" && searchOpen) closeSearch();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [searchOpen, openSearch, closeSearch]);
 
   useEffect(() => {
-    if (searchOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
+    if (searchOpen) setTimeout(() => inputRef.current?.focus(), 50);
   }, [searchOpen]);
 
   const handleSelect = (path: string) => {
@@ -101,140 +137,122 @@ const AdminTopBar = ({ onMenuToggle }: AdminTopBarProps) => {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIdx((i) => Math.min(i + 1, filtered.length - 1));
+      setSelectedIdx((i) => Math.min(i + 1, results.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setSelectedIdx((i) => Math.max(i - 1, 0));
-    } else if (e.key === "Enter" && filtered[selectedIdx]) {
-      handleSelect(filtered[selectedIdx].path);
+    } else if (e.key === "Enter" && results[selectedIdx]) {
+      handleSelect(results[selectedIdx].path);
     }
+  };
+
+  const renderRow = (item: SearchItem, idx: number) => {
+    const Icon = item.icon;
+    const selected = idx === selectedIdx;
+    return (
+      <button
+        key={item.path}
+        type="button"
+        role="option"
+        aria-selected={selected}
+        onClick={() => handleSelect(item.path)}
+        onMouseEnter={() => setSelectedIdx(idx)}
+        className={cn(
+          "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left font-body text-sm transition-colors",
+          selected ? "bg-primary/10 text-foreground" : "text-foreground hover:bg-muted/60",
+        )}
+      >
+        <span className={cn("flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg", selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
+          <Icon className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{item.label}</span>
+          {!item.status && <span className="block truncate text-xs text-muted-foreground">{item.hint}</span>}
+        </span>
+        {item.status && <AdminBadge tone={item.status}>{item.status}</AdminBadge>}
+        {selected && <CornerDownLeft className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />}
+      </button>
+    );
   };
 
   return (
     <>
-      <header className="h-14 flex items-center justify-between border-b border-border/60 bg-card px-4 md:px-6 gap-4 flex-shrink-0">
-        {/* Mobile hamburger */}
+      <header className="flex h-16 flex-shrink-0 items-center gap-3 border-b border-border bg-card/90 px-4 backdrop-blur md:px-8">
         <button
+          type="button"
           onClick={onMenuToggle}
-          className="p-1.5 rounded-lg hover:bg-muted/60 transition-colors text-muted-foreground md:hidden"
-          aria-label="Toggle menu"
+          className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+          aria-label="Open menu"
         >
-          <Menu className="h-4 w-4" />
+          <Menu className="h-5 w-5" />
         </button>
 
-        {/* Breadcrumb / title */}
-        <div className="hidden md:flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground/60 font-body">Admin</span>
-          {title && (
-            <>
-              <span className="text-muted-foreground/30">/</span>
-              <span className="text-foreground font-semibold font-body">{title}</span>
-            </>
-          )}
-        </div>
+        <p className="min-w-0 truncate font-body text-sm font-semibold text-foreground" data-testid="admin-topbar-title">
+          {title}
+        </p>
 
-        {/* Search trigger */}
-        <div className="flex items-center flex-1 max-w-xs ml-auto mr-2">
-          <button
-            onClick={openSearch}
-            className="hidden sm:flex items-center gap-2 w-full border border-border/60 rounded-xl px-3.5 py-2 text-[13px] text-muted-foreground/60 bg-muted/20 hover:bg-muted/40 hover:border-border transition-all duration-200 cursor-pointer"
-          >
-            <Search className="h-3.5 w-3.5 flex-shrink-0" />
-            <span className="flex-1 text-left">Search...</span>
-            <kbd className="text-[10px] bg-card border border-border/60 rounded-md px-1.5 py-0.5 font-mono text-muted-foreground/50">⌘K</kbd>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openSearch}
+          aria-label="Search the CMS"
+          className="ml-auto flex h-10 items-center gap-2.5 rounded-xl border border-border bg-background px-3 font-body text-sm text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground sm:w-72"
+        >
+          <Search className="h-4 w-4 flex-shrink-0" />
+          <span className="hidden flex-1 text-left sm:block">Search stories and sections</span>
+          <kbd className="hidden rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:block">⌘K</kbd>
+        </button>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={openSearch}
-            className="sm:hidden p-1.5 rounded-lg hover:bg-muted/60 transition-colors text-muted-foreground"
-            aria-label="Search"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-          <div className="h-8 w-8 rounded-xl bg-primary/10 flex items-center justify-center text-[11px] font-bold text-primary border border-primary/10">
-            A
-          </div>
-        </div>
       </header>
 
-      {/* Search Modal */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
-          <div className="absolute inset-0 bg-foreground/20 backdrop-blur-sm" onClick={closeSearch} />
+        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh]" role="dialog" aria-modal="true" aria-label="Search the CMS">
+          <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm" onClick={closeSearch} />
 
-          <div className="relative w-full max-w-lg mx-4 bg-card border border-border/60 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            {/* Search input */}
-            <div className="flex items-center gap-3 px-5 py-4 border-b border-border/60">
-              <Search className="h-4 w-4 text-muted-foreground/60 flex-shrink-0" />
+          <div className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+              {storiesLoading ? <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-muted-foreground" /> : <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground" />}
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }}
                 onKeyDown={handleKeyDown}
-                placeholder="Search pages, settings..."
-                className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-body"
+                placeholder="Search a headline or jump to a section…"
+                aria-label="Search a headline or jump to a section"
+                className="flex-1 bg-transparent font-body text-[15px] text-foreground outline-none placeholder:text-muted-foreground/70"
               />
-              <button
-                onClick={closeSearch}
-                className="p-1 rounded-lg hover:bg-muted/60 transition-colors text-muted-foreground/60"
-              >
-                <X className="h-3.5 w-3.5" />
+              <button type="button" onClick={closeSearch} aria-label="Close search" className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Results */}
-            <div className="max-h-80 overflow-y-auto py-2">
-              {filtered.length === 0 ? (
-                <div className="px-5 py-10 text-center text-sm text-muted-foreground/60 font-body">
-                  No results found for "{query}"
+            <div className="max-h-[60vh] overflow-y-auto p-2" role="listbox">
+              {results.length === 0 ? (
+                <div className="px-5 py-10 text-center font-body text-sm text-muted-foreground">
+                  {storiesLoading || term !== debouncedTerm ? "Searching…" : `Nothing found for "${term}"`}
                 </div>
               ) : (
-                filtered.map((item, idx) => {
-                  const Icon = item.icon;
-                  const isActive = location.pathname === item.path;
-                  return (
-                    <button
-                      key={item.path}
-                      onClick={() => handleSelect(item.path)}
-                      onMouseEnter={() => setSelectedIdx(idx)}
-                      className={`w-full flex items-center gap-3 px-5 py-2.5 text-sm transition-all duration-150 ${
-                        idx === selectedIdx
-                          ? "bg-primary/8 text-primary"
-                          : "text-foreground hover:bg-muted/40"
-                      }`}
-                    >
-                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                        idx === selectedIdx ? "bg-primary/10" : "bg-muted/50"
-                      }`}>
-                        <Icon className="h-3.5 w-3.5" />
-                      </div>
-                      <div className="flex-1 text-left">
-                        <span className="font-medium font-body">{item.label}</span>
-                        <span className="text-[10px] text-muted-foreground/50 ml-2 font-body">{item.group}</span>
-                      </div>
-                      {isActive && (
-                        <span className="text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold tracking-wide uppercase">
-                          Current
-                        </span>
-                      )}
-                      {idx === selectedIdx && (
-                        <ArrowRight className="h-3 w-3 text-primary/50" />
-                      )}
-                    </button>
-                  );
-                })
+                <>
+                  {storyItems.length > 0 && (
+                    <>
+                      <p className="px-3 pb-1 pt-2 font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">Stories</p>
+                      {storyItems.map((item, i) => renderRow(item, i))}
+                    </>
+                  )}
+                  {sections.length > 0 && (
+                    <>
+                      <p className="px-3 pb-1 pt-2 font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">{term ? "Sections" : "Jump to"}</p>
+                      {sections.map((item, i) => renderRow(item, storyItems.length + i))}
+                    </>
+                  )}
+                </>
               )}
             </div>
 
-            {/* Footer */}
-            <div className="flex items-center gap-4 px-5 py-3 border-t border-border/40 text-[10px] text-muted-foreground/40 font-body">
-              <span><kbd className="bg-muted/60 border border-border/40 rounded-md px-1.5 py-0.5 font-mono">↑↓</kbd> Navigate</span>
-              <span><kbd className="bg-muted/60 border border-border/40 rounded-md px-1.5 py-0.5 font-mono">↵</kbd> Select</span>
-              <span><kbd className="bg-muted/60 border border-border/40 rounded-md px-1.5 py-0.5 font-mono">Esc</kbd> Close</span>
+            <div className="hidden items-center gap-4 border-t border-border px-5 py-3 font-body text-xs text-muted-foreground sm:flex">
+              <span><kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono">↑↓</kbd> Move</span>
+              <span><kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono">↵</kbd> Open</span>
+              <span><kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono">Esc</kbd> Close</span>
             </div>
           </div>
         </div>

@@ -30,3 +30,9 @@
 - [x] Move Cover Image below Article Body on create, edit and schedule forms.
 - [x] Remove the separate Social Media Embeds panel while preserving stored embeds.
 - [x] Verified all three forms in the preview, including the inline Embed dialog.
+
+# CMS redesign
+- [x] Shared page frame, headings and empty/loading states across all CMS screens.
+- [x] New sidebar (New Article, live counts, View website, remembered collapse) and top bar with story search.
+- [x] Dashboard rebuilt around what needs attention; Articles list with thumbnails, archive search, category filter and Load older stories.
+- [x] Checked every screen on desktop and phone in the preview with real data (read-only).

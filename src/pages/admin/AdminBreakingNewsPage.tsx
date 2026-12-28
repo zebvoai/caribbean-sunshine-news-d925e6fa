@@ -33,15 +33,15 @@ const AdminBreakingNewsPage = () => {
   );
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="admin-page">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-heading font-bold text-foreground flex items-center gap-2">
+          <h1 className="admin-title flex items-center gap-2.5">
             <Zap className="h-5 w-5 text-destructive" />
             Breaking News
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Manage articles tagged as breaking news
+          <p className="admin-subtitle">
+            Stories shown in the breaking news ticker. Switch one off to remove it.
           </p>
         </div>
         <Button onClick={() => navigate("/admin/articles/create")} className="gap-2">

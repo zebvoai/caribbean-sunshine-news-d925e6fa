@@ -137,12 +137,12 @@ const AdminAnalyticsPage = () => {
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-6xl">
+    <div className="admin-page">
       <div className="mb-6">
-        <h1 className="text-2xl font-heading font-bold text-foreground flex items-center gap-2">
+        <h1 className="admin-title flex items-center gap-2.5">
           <BarChart2 className="h-5 w-5" /> Analytics
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="admin-subtitle">
           Real-time overview of your site's content performance
         </p>
       </div>

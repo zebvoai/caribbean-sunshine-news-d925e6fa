@@ -191,12 +191,12 @@ const AdminAuthorsPage = () => {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl">
+    <div className="admin-page">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-heading font-bold text-foreground">Authors Management</h1>
-          <p className="text-sm text-muted-foreground mt-1">Manage your editorial team and author profiles</p>
+          <h1 className="admin-title">Authors</h1>
+          <p className="admin-subtitle">Reporters and contributors whose names appear on stories.</p>
         </div>
         <button
           onClick={openCreate}
@@ -212,21 +212,21 @@ const AdminAuthorsPage = () => {
         <div className="border border-border rounded-xl p-5 bg-card flex items-center justify-between">
           <div>
             <p className="text-sm text-muted-foreground font-body mb-1">Total Authors</p>
-            <p className="text-3xl font-heading font-bold text-foreground">{totalAuthors}</p>
+            <p className="text-3xl font-heading font-bold text-foreground">{loading ? "—" : totalAuthors}</p>
           </div>
           <Users className="h-8 w-8 text-muted-foreground/40" />
         </div>
         <div className="border border-border rounded-xl p-5 bg-card flex items-center justify-between">
           <div>
             <p className="text-sm text-muted-foreground font-body mb-1">Active Authors</p>
-            <p className="text-3xl font-heading font-bold text-foreground">{activeAuthors}</p>
+            <p className="text-3xl font-heading font-bold text-foreground">{loading ? "—" : activeAuthors}</p>
           </div>
           <UserCheck className="h-8 w-8 text-muted-foreground/40" />
         </div>
         <div className="border border-border rounded-xl p-5 bg-card flex items-center justify-between">
           <div>
             <p className="text-sm text-muted-foreground font-body mb-1">Total Articles</p>
-            <p className="text-3xl font-heading font-bold text-foreground">{totalArticles}</p>
+            <p className="text-3xl font-heading font-bold text-foreground">{loading ? "—" : totalArticles}</p>
           </div>
           <FileText className="h-8 w-8 text-muted-foreground/40" />
         </div>

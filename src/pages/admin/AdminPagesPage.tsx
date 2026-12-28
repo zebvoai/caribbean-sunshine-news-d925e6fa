@@ -112,7 +112,7 @@ const AdminPagesPage = () => {
   // ─── Editor view ────────────────────────────────────────────────────
   if (view === "editor") {
     return (
-      <div className="p-4 sm:p-6 max-w-4xl">
+      <div className="admin-page max-w-4xl">
         <button
           onClick={goBack}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
@@ -120,7 +120,7 @@ const AdminPagesPage = () => {
           <ArrowLeft className="h-4 w-4" /> Back to Pages
         </button>
 
-        <h1 className="text-xl sm:text-2xl font-heading font-bold text-foreground mb-6">
+        <h1 className="admin-title mb-6">
           {editingPage ? "Edit Page" : "Create Page"}
         </h1>
 
@@ -186,8 +186,8 @@ const AdminPagesPage = () => {
     <div className="p-4 sm:p-8 max-w-5xl">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-heading font-bold text-foreground">Pages</h1>
-          <p className="text-sm text-muted-foreground mt-1">Manage static pages shown on your site and footer</p>
+          <h1 className="admin-title">Pages</h1>
+          <p className="admin-subtitle">Manage static pages shown on your site and footer</p>
         </div>
         <Button onClick={openCreate} className="gap-2">
           <Plus className="h-4 w-4" /> New Page
@@ -205,7 +205,7 @@ const AdminPagesPage = () => {
       </div>
 
       {isLoading ? (
-        <p className="text-muted-foreground text-sm">Loading…</p>
+        <div className="space-y-3" aria-busy="true">{[...Array(3)].map((_, i) => <div key={i} className="skeleton-shimmer h-20 rounded-2xl border border-border/40" />)}</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 border border-dashed border-border rounded-lg">
           <FileText className="h-10 w-10 mx-auto text-muted-foreground mb-3" />

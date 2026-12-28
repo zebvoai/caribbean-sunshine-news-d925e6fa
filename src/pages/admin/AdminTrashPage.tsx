@@ -72,14 +72,14 @@ const AdminTrashPage = () => {
   };
 
   return (
-    <div className="p-4 sm:p-6">
+    <div className="admin-page">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-heading font-bold text-foreground flex items-center gap-2">
+          <h1 className="admin-title flex items-center gap-2.5">
             <Trash2 className="h-5 w-5 text-destructive" />
             Recycle Bin
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <p className="admin-subtitle">
             {articles.length} article{articles.length !== 1 ? "s" : ""} in trash
           </p>
         </div>
@@ -131,7 +131,7 @@ const AdminTrashPage = () => {
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <h3 className="font-heading font-bold text-base text-foreground leading-snug">
-                      {article.title}
+                      {article.title || "Untitled draft"}
                     </h3>
                     <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-destructive/10 text-destructive">
                       Deleted
