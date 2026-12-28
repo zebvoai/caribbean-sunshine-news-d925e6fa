@@ -22,7 +22,6 @@ import type { ElementType } from "react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ADMIN_COUNTS_KEY, useAdminCounts } from "@/hooks/useAdminCounts";
-import dominicaLogo from "@/assets/dominica_logo.webp";
 
 type CountKey = "drafts" | "scheduled" | "live";
 
@@ -172,7 +171,7 @@ const AdminSidebar = ({ collapsed, onToggle, onNavigate }: AdminSidebarProps) =>
       <div className={cn("flex h-16 flex-shrink-0 items-center gap-3 border-b border-border px-4", collapsed && "justify-center px-0")}>
         <Link to="/admin" onClick={onNavigate} className="flex min-w-0 items-center gap-3" aria-label="Dominica News CMS dashboard">
           <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/10">
-            <img src={dominicaLogo} alt="" className="h-6 w-6 object-contain" />
+            <img src="/favicon.svg" alt="" className="h-9 w-9 object-contain" />
           </span>
           {!collapsed && (
             <span className="min-w-0">
