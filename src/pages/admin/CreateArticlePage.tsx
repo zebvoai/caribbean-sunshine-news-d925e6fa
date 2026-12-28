@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useSeoGenerator } from "@/hooks/useSeoGenerator";
 import { toast } from "sonner";
 import RichTextEditor from "@/components/admin/RichTextEditor";
@@ -15,6 +15,7 @@ import SeoCharCount from "@/components/admin/SeoCharCount";
 import SeoSuggestions from "@/components/admin/SeoSuggestions";
 import ArticlePreviews from "@/components/admin/ArticlePreviews";
 import { cn } from "@/lib/utils";
+import { dominicaInputToDate, toDominicaInput } from "@/lib/dominicaTime";
 import { mongoApi, MongoCategory, MongoAuthor, MongoTag } from "@/lib/mongoApi";
 
 const generateSlugLocal = (text: string) =>
@@ -28,6 +29,11 @@ const generateSlugLocal = (text: string) =>
 
 const CreateArticlePage = () => {
   const navigate = useNavigate();
+  // The Schedule screen opens this form with the scheduling box already open.
+  const startScheduled = useSearchParams()[0].get("schedule") === "1";
+  useEffect(() => {
+    if (startScheduled) document.getElementById("schedule-later")?.scrollIntoView({ block: "center" });
+  }, [startScheduled]);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [scheduling, setScheduling] = useState(false);
@@ -189,8 +195,8 @@ const CreateArticlePage = () => {
 
   const handleBackdatePublish = async () => {
     if (!backdateAt) { toast.error("Please select a backdate"); return; }
-    const bd = new Date(backdateAt);
-    if (bd >= new Date()) { toast.error("Backdate must be in the past"); return; }
+    const bd = dominicaInputToDate(backdateAt);
+    if (!bd || bd >= new Date()) { toast.error("Backdate must be in the past (Dominica time)"); return; }
     setBackdating(true);
     try {
       const id = await saveArticle("published", undefined, bd.toISOString());
@@ -208,9 +214,11 @@ const CreateArticlePage = () => {
 
   const handleSchedule = async () => {
     if (!scheduledFor) { toast.error("Please select a date and time to schedule"); return; }
+    const when = dominicaInputToDate(scheduledFor);
+    if (!when || when <= new Date()) { toast.error("Schedule time must be in the future (Dominica time)"); return; }
     setScheduling(true);
     try {
-      const id = await saveArticle("scheduled", scheduledFor);
+      const id = await saveArticle("scheduled", when.toISOString());
       if (id) {
         toast.success("Article scheduled!");
         navigate("/admin/articles");
@@ -477,7 +485,7 @@ const CreateArticlePage = () => {
             <Toggle checked={isBreaking} onChange={setIsBreaking} label="Breaking News" icon={Zap} colorClass="bg-destructive" />
           </div>
 
-          <details className="rounded-xl border border-border/60 p-4">
+          <details id="schedule-later" open={startScheduled || undefined} className="rounded-xl border border-border/60 p-4">
             <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><Clock className="h-4 w-4 text-primary" />Schedule for Later</summary>
             <div className="mt-3">
             <input
@@ -485,7 +493,7 @@ const CreateArticlePage = () => {
               aria-label="Schedule for Later"
               value={scheduledFor}
               onChange={(e) => setScheduledFor(e.target.value)}
-              min={new Date().toISOString().slice(0, 16)}
+              min={toDominicaInput(new Date())}
               className={INPUT_CLASSES}
             />
             <p className="text-[11px] text-muted-foreground/60 mt-1.5 font-body">
@@ -504,13 +512,13 @@ const CreateArticlePage = () => {
                 Backdate Publish
             </summary>
             <div className="mt-3">
-            <p className="text-[11px] text-muted-foreground/60 mb-2 font-body">Publish with a past date so the article appears as if it was posted earlier.</p>
+            <p className="text-[11px] text-muted-foreground/60 mb-2 font-body">Publish with a past date so the article appears as if it was posted earlier. Times are in Dominica time (AST, UTC-4).</p>
             <input
               type="datetime-local"
               aria-label="Backdate Publish"
               value={backdateAt}
               onChange={(e) => setBackdateAt(e.target.value)}
-              max={new Date().toISOString().slice(0, 16)}
+              max={toDominicaInput(new Date())}
               className={INPUT_CLASSES}
             />
             <button type="button" onClick={handleBackdatePublish} disabled={backdating || !backdateAt} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-50">

@@ -28,3 +28,7 @@
 - SEO generation uses one password-verified `generate-seo` endpoint for both fields, AES-GCM one-hour sessions versioned to the current admin password, and atomic MongoDB sign-in counters; this preserves existing CMS login while protecting paid AI access.
 
 - Long-headline confirmation reuses the server-verified CMS session and checks the private headline password without AI inference; it is an editorial UI exception, not a new staff role.
+
+- CMS date pickers convert through `src/lib/dominicaTime.ts` (Dominica time ⇄ exact instant) before sending or showing a time, because the server reads a bare picker value as UTC.
+- Staff-only functions without per-user accounts verify the one-hour CMS session (`_shared/cmsAccess.ts`, `x-cms-ai-token`) issued at sign-in; Image Backup uses it and reads stories from MongoDB, not the Cloud tables.
+

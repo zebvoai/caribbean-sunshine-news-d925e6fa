@@ -2,6 +2,7 @@ import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
 import { shareArticleToX } from "../_shared/twitterPost.ts";
 import { shareArticleToFacebook } from "../_shared/facebookPost.ts";
+import { dueScheduledFilter } from "./dueFilter.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,7 +31,7 @@ Deno.serve(async (req) => {
     const db = await getDb();
     const now = new Date();
 
-    const filter = { status: "scheduled", scheduledFor: { $lte: now } };
+    const filter = dueScheduledFilter(now);
     const due = await db.collection("articles")
       .find(filter, { projection: { slug: 1 } })
       .toArray();

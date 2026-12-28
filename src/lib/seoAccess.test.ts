@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { issueAiSession, matchesPassword, verifyAiSession } from "../../supabase/functions/generate-seo/access";
+import { issueAiSession, matchesPassword, verifyAiSession } from "../../supabase/functions/_shared/cmsAccess";
 const password = "only-a-test-password";
 const key = "only-a-test-encryption-key-with-64-characters-long-for-this-test-code";
 const now = 1700000000000;

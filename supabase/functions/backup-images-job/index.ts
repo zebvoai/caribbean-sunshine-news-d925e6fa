@@ -3,17 +3,19 @@
 // continues server-side even after the browser disconnects/refreshes.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { MongoClient } from "npm:mongodb@6";
+import { verifyAiSession } from "../_shared/cmsAccess.ts";
+import { extractImageUrls } from "./imageUrls.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-cms-ai-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
 const BUCKET = "article-images-backup";
 const PROCESS_BUDGET_MS = 100_000; // self-relay before hitting the 150s function cap
-const BATCH_SIZE = 3;
 
 const BACKUP_URL = Deno.env.get("BACKUP_STORAGE_URL");
 const BACKUP_KEY = Deno.env.get("BACKUP_STORAGE_SERVICE_ROLE_KEY");
@@ -32,7 +34,8 @@ function backupClient() {
 }
 
 let bucketEnsured = false;
-async function ensureBucket(b: ReturnType<typeof createClient>) {
+// deno-lint-ignore no-explicit-any
+async function ensureBucket(b: any) {
   if (bucketEnsured) return;
   const { data } = await b.storage.getBucket(BUCKET);
   if (!data) {
@@ -44,47 +47,51 @@ async function ensureBucket(b: ReturnType<typeof createClient>) {
   bucketEnsured = true;
 }
 
-// Extract every image URL referenced in the project.
-async function collectAllImageUrls(): Promise<
-  { url: string; context: string }[]
-> {
-  const out: { url: string; context: string }[] = [];
-  const seen = new Set<string>();
-  const add = (url: string | null | undefined, context: string) => {
-    if (!url) return;
-    const u = url.trim();
-    if (!u || u.startsWith("data:")) return;
-    if (seen.has(u)) return;
-    seen.add(u);
-    out.push({ url: u, context });
-  };
+let mongo: Promise<MongoClient> | undefined;
+async function getDb() {
+  const uri = Deno.env.get("MONGODB_URI");
+  if (!uri) throw new Error("Article storage is not configured");
+  mongo ??= new MongoClient(uri).connect().catch((error) => { mongo = undefined; throw error; });
+  return (await mongo).db("test");
+}
 
-  const { data: articles } = await primary
-    .from("articles")
-    .select("cover_image_url, body");
-  (articles ?? []).forEach((a: any) => {
-    add(a.cover_image_url, "article-cover");
-    if (typeof a.body === "string") {
-      const re = /<img[^>]+src=["']([^"']+)["']/gi;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(a.body))) add(m[1], "article-body");
-    }
-  });
+// Every image the site's stories and author profiles use. Stories live in MongoDB.
+async function collectAllImageUrls(): Promise<{ url: string; context: string }[]> {
+  const db = await getDb();
+  const out = new Map<string, string>();
+  const add = (url: string, context: string) => { if (!out.has(url)) out.set(url, context); };
+  const articles = db.collection("articles").find({}, { projection: { featuredImage: 1, content: 1 } });
+  for await (const a of articles) {
+    for (const url of extractImageUrls(a.featuredImage, "")) add(url, "article-cover");
+    for (const url of extractImageUrls(null, a.content)) add(url, "article-body");
+  }
+  const authors = db.collection("authors").find({}, { projection: { avatarUrl: 1, avatar: 1 } });
+  for await (const a of authors) {
+    for (const url of extractImageUrls(a.avatarUrl || a.avatar, "")) add(url, "author-avatar");
+  }
+  return [...out].map(([url, context]) => ({ url, context }));
+}
 
-  const { data: authors } = await primary.from("authors").select("avatar_url");
-  (authors ?? []).forEach((a: any) => add(a.avatar_url, "author-avatar"));
-
-  return out;
+// Already-mirrored addresses, read a page at a time (each response is capped at 1,000 rows).
+async function mirroredUrls(): Promise<Set<string>> {
+  const done = new Set<string>();
+  let last: string | null = null;
+  for (;;) {
+    let q = primary.from("image_backups").select("id, primary_url").order("id").limit(1000);
+    if (last) q = q.gt("id", last);
+    const { data, error } = await q;
+    if (error) throw new Error(`Could not read the backup list: ${error.message}`);
+    if (!data?.length) break;
+    data.forEach((r: any) => done.add(r.primary_url));
+    last = data[data.length - 1].id;
+  }
+  return done;
 }
 
 async function pendingUrls() {
   const all = await collectAllImageUrls();
   if (all.length === 0) return [];
-  const { data: existing } = await primary
-    .from("image_backups")
-    .select("primary_url")
-    .in("primary_url", all.map((x) => x.url));
-  const done = new Set((existing ?? []).map((r: any) => r.primary_url));
+  const done = await mirroredUrls();
   return all.filter((x) => !done.has(x.url));
 }
 
@@ -203,19 +210,9 @@ async function relay(jobId: string) {
 
 async function processLoop(jobId: string) {
   const started = Date.now();
-  // Refresh total on each loop iteration in case new items appear.
-  while (Date.now() - started < PROCESS_BUDGET_MS) {
+  try {
+    // One pass over the pending list per run; a relay picks up whatever is left.
     const pending = await pendingUrls();
-    if (pending.length === 0) {
-      await primary.from("backup_jobs").update({
-        status: "completed",
-        current_item: null,
-        finished_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }).eq("id", jobId);
-      return;
-    }
-    // Update total estimate
     const { data: job } = await primary.from("backup_jobs")
       .select("processed").eq("id", jobId).maybeSingle();
     await primary.from("backup_jobs").update({
@@ -223,13 +220,27 @@ async function processLoop(jobId: string) {
       updated_at: new Date().toISOString(),
     }).eq("id", jobId);
 
-    const batch = pending.slice(0, BATCH_SIZE);
-    for (const item of batch) {
+    for (const item of pending) {
+      if (Date.now() - started >= PROCESS_BUDGET_MS) {
+        await relay(jobId);
+        return;
+      }
       await processOne(jobId, item);
     }
+    await primary.from("backup_jobs").update({
+      status: "completed",
+      current_item: null,
+      finished_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", jobId);
+  } catch (err) {
+    console.error("[backup-images-job] run failed", err);
+    await appendError(jobId, (err as Error).message);
+    await primary.from("backup_jobs").update({
+      status: "failed", current_item: null,
+      finished_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    }).eq("id", jobId);
   }
-  // Time budget exhausted — relay to another invocation.
-  await relay(jobId);
 }
 
 Deno.serve(async (req) => {
@@ -242,7 +253,7 @@ Deno.serve(async (req) => {
     // Internal relay path (no user auth required, uses service role bearer)
     if (action === "resume") {
       const auth = req.headers.get("authorization") ?? "";
-      if (!auth.includes(PRIMARY_KEY)) {
+      if (auth !== `Bearer ${PRIMARY_KEY}`) {
         return new Response(JSON.stringify({ error: "Forbidden" }), {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -255,35 +266,32 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Authenticated path — verify caller is an admin
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+    // Staff path — the CMS has no per-user accounts, so the caller proves the admin
+    // password through the one-hour session issued at CMS sign-in.
+    const sessionOk = verifyAiSession(
+      req.headers.get("x-cms-ai-token") || "",
+      Deno.env.get("CMS_ADMIN_PASSWORD") || "",
+      Deno.env.get("CMS_AI_SESSION_SECRET") || "",
+    );
+    if (!sessionOk) {
+      return new Response(JSON.stringify({ error: "Sign out and back in to use Image Backup.", code: "auth_required" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    const userClient = createClient(PRIMARY_URL, ANON_KEY, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const token = authHeader.replace("Bearer ", "");
-    const { data: claims, error: claimsErr } = await userClient.auth.getClaims(token);
-    if (claimsErr || !claims?.claims) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-    const { data: isAdmin } = await primary.rpc("has_role", {
-      _user_id: claims.claims.sub, _role: "admin",
-    });
-    if (!isAdmin) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    if (!["status", "start", "preview"].includes(action)) {
+      return new Response(JSON.stringify({ error: "Unknown action" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     if (action === "status") {
       const { data: job } = await primary.from("backup_jobs")
         .select("*").order("started_at", { ascending: false }).limit(1).maybeSingle();
+      // A run that stopped reporting for 5 minutes has died; say so instead of "running" forever.
+      if (job?.status === "running" && Date.now() - new Date(job.updated_at).getTime() > 5 * 60 * 1000) {
+        job.status = "failed";
+        await primary.from("backup_jobs").update({ status: "failed", finished_at: new Date().toISOString() }).eq("id", job.id);
+      }
       const { count: backedUpCount } = await primary
         .from("image_backups").select("*", { count: "exact", head: true });
       return new Response(JSON.stringify({ job, backedUpCount }), {

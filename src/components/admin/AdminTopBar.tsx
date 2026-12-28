@@ -20,7 +20,6 @@ const routeTitles: Record<string, string> = {
   "/admin/categories": "Categories",
   "/admin/authors": "Authors",
   "/admin/pages": "Pages",
-  "/admin/breaking": "Breaking News",
   "/admin/live": "Live Updates",
   "/admin/analytics": "Analytics",
   "/admin/schedule": "Schedule",
@@ -151,7 +150,7 @@ const AdminTopBar = ({ onMenuToggle }: AdminTopBarProps) => {
     const selected = idx === selectedIdx;
     return (
       <button
-        key={item.path}
+        key={`${item.label}:${item.path}`}
         type="button"
         role="option"
         aria-selected={selected}

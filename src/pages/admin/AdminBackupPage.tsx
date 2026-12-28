@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AI_SESSION_KEY } from "@/lib/seoGenerator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, Play, RefreshCw, CheckCircle2, AlertTriangle, ImageIcon } from "lucide-react";
@@ -18,47 +20,48 @@ interface BackupJob {
   finished_at: string | null;
 }
 
+async function callBackup(action: "status" | "preview" | "start") {
+  const token = sessionStorage.getItem(AI_SESSION_KEY);
+  if (!token) throw new Error("Sign out and back in to use Image Backup.");
+  const { data, error } = await supabase.functions.invoke("backup-images-job", {
+    body: { action },
+    headers: { "x-cms-ai-token": token },
+  });
+  if (error) {
+    const detail = await (error as any).context?.json?.().catch(() => null);
+    throw new Error(detail?.error || "Image Backup could not be reached. Try Refresh in a moment.");
+  }
+  return data;
+}
+
 const AdminBackupPage = () => {
-  const [job, setJob] = useState<BackupJob | null>(null);
-  const [backedUpCount, setBackedUpCount] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
-  const [preview, setPreview] = useState<{ pendingCount: number; sample: any[] } | null>(null);
 
-  const fetchStatus = async () => {
-    try {
-      const { data, error } = await supabase.functions.invoke("backup-images-job", {
-        body: { action: "status" },
-      });
-      if (error) throw error;
-      setJob(data?.job ?? null);
-      setBackedUpCount(data?.backedUpCount ?? 0);
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Progress is only re-checked while a backup is actually running.
+  const status = useQuery({
+    queryKey: ["admin-backup-status"],
+    queryFn: () => callBackup("status"),
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.job?.status === "running" ? 2500 : false),
+  });
+  const pending = useQuery({
+    queryKey: ["admin-backup-pending"],
+    queryFn: () => callBackup("preview") as Promise<{ pendingCount: number; sample: any[] }>,
+    retry: false,
+  });
 
-  const fetchPreview = async () => {
-    try {
-      const { data, error } = await supabase.functions.invoke("backup-images-job", {
-        body: { action: "preview" },
-      });
-      if (error) throw error;
-      setPreview(data);
-    } catch (err: any) {
-      toast.error("Couldn't check how many images are waiting. Try Refresh in a moment.");
-    }
-  };
+  const job: BackupJob | null = status.data?.job ?? null;
+  const backedUpCount: number = status.data?.backedUpCount ?? 0;
+  const preview = pending.data ?? null;
+  const loading = status.isLoading;
+  const problem = (status.error || pending.error) as Error | null;
+  const fetchStatus = () => status.refetch();
+  const fetchPreview = () => pending.refetch();
 
   const startBackup = async () => {
     setStarting(true);
     try {
-      const { data, error } = await supabase.functions.invoke("backup-images-job", {
-        body: { action: "start" },
-      });
-      if (error) throw error;
+      const data = await callBackup("start");
       toast.success(`Backup started — ${data?.total ?? 0} images queued`);
       await fetchStatus();
     } catch (err: any) {
@@ -67,13 +70,6 @@ const AdminBackupPage = () => {
       setStarting(false);
     }
   };
-
-  useEffect(() => {
-    fetchStatus();
-    fetchPreview();
-    const iv = setInterval(fetchStatus, 2500);
-    return () => clearInterval(iv);
-  }, []);
 
   const pct = job && job.total > 0 ? Math.round((job.processed / job.total) * 100) : 0;
   const isRunning = job?.status === "running";
@@ -87,11 +83,18 @@ const AdminBackupPage = () => {
         </p>
       </header>
 
+      {problem && (
+        <div role="alert" className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+          <span>{problem.message}</span>
+        </div>
+      )}
+
       {/* Stats cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-border bg-card p-4">
           <div className="text-xs text-muted-foreground uppercase tracking-wide">Total mirrored</div>
-          <div className="text-2xl font-bold text-foreground mt-1">{backedUpCount}</div>
+          <div className="text-2xl font-bold text-foreground mt-1">{status.data ? backedUpCount : "—"}</div>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
           <div className="text-xs text-muted-foreground uppercase tracking-wide">Pending</div>

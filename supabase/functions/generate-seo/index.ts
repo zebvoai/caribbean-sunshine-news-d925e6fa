@@ -5,7 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "npm:zod@3.25.76";
 import { MongoClient } from "npm:mongodb@6";
 import { plainArticleText, generateValidatedSeoChoices } from "../_shared/seoGeneration.ts";
-import { issueAiSession, matchesPassword, verifyAiSession } from "./access.ts";
+import { issueAiSession, matchesPassword, verifyAiSession } from "../_shared/cmsAccess.ts";
 
 const corsHeaders = { ...baseCors, "Access-Control-Allow-Headers": `${baseCors["Access-Control-Allow-Headers"]}, x-cms-ai-token`, "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });

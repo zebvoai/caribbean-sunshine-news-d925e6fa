@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AI_SESSION_KEY, unlockSeoAi } from "@/lib/seoGenerator";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { LogIn, Shield } from "lucide-react";
@@ -35,7 +36,8 @@ const AdminLoginPage = () => {
     if (normalizedInputId === normalizedEnvId && normalizedInputPassword === ENV_PASSWORD) {
       sessionStorage.removeItem(AI_SESSION_KEY);
       // Keep existing CMS sign-in unchanged; obtain a separately verified AI session.
-      try { await unlockSeoAi(normalizedInputPassword); } catch { /* AI can be confirmed later without blocking CMS access. */ }
+      try { await unlockSeoAi(normalizedInputPassword); }
+      catch { toast.warning("Signed in, but Auto-generate, long headlines and Image Backup couldn't be switched on. Sign out and back in to try again.", { duration: 10000 }); }
       sessionStorage.setItem("admin_authenticated", "true");
       navigate("/admin");
     } else {

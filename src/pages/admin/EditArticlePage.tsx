@@ -15,6 +15,7 @@ import SeoCharCount from "@/components/admin/SeoCharCount";
 import SeoSuggestions from "@/components/admin/SeoSuggestions";
 import { useSeoGenerator } from "@/hooks/useSeoGenerator";
 import { cn } from "@/lib/utils";
+import { dominicaInputToDate, toDominicaInput } from "@/lib/dominicaTime";
 import { mongoApi, MongoCategory, MongoAuthor, MongoTag } from "@/lib/mongoApi";
 
 const generateSlugLocal = (text: string) =>
@@ -128,7 +129,7 @@ const EditArticlePage = () => {
         setIsPinned(article.is_pinned);
         setIsFeatured(article.is_featured);
         setIsBreaking(article.is_breaking);
-        setScheduledFor(article.scheduled_for ? article.scheduled_for.slice(0, 16) : "");
+        setScheduledFor(toDominicaInput(article.scheduled_for));
         setSelectedTags(article.tags || []);
         setOriginalPublishedAt(article.published_at || null);
         setSeoH1((article as any).seo_h1 || "");
@@ -206,8 +207,8 @@ const EditArticlePage = () => {
 
   const handleBackdatePublish = async () => {
     if (!backdateAt) { toast.error("Please select a backdate"); return; }
-    const bd = new Date(backdateAt);
-    if (bd >= new Date()) { toast.error("Backdate must be in the past"); return; }
+    const bd = dominicaInputToDate(backdateAt);
+    if (!bd || bd >= new Date()) { toast.error("Backdate must be in the past (Dominica time)"); return; }
     if (!validate() || !id) return;
     setBackdating(true);
     try {
@@ -226,10 +227,12 @@ const EditArticlePage = () => {
 
   const handleSchedule = async () => {
     if (!scheduledFor) { toast.error("Please select a date and time to schedule"); return; }
+    const when = dominicaInputToDate(scheduledFor);
+    if (!when || when <= new Date()) { toast.error("Schedule time must be in the future (Dominica time)"); return; }
     if (!validate() || !id) return;
     setScheduling(true);
     try {
-      await mongoApi.updateArticle(id, buildPayload("scheduled", scheduledFor));
+      await mongoApi.updateArticle(id, buildPayload("scheduled", when.toISOString()));
       toast.success("Article scheduled!");
       navigate("/admin/articles");
     } catch (err: any) {
@@ -514,7 +517,7 @@ const EditArticlePage = () => {
               aria-label="Schedule for Later"
               value={scheduledFor}
               onChange={(e) => setScheduledFor(e.target.value)}
-              min={new Date().toISOString().slice(0, 16)}
+              min={toDominicaInput(new Date())}
               className={INPUT_CLASSES}
             />
             <p className="text-[11px] text-muted-foreground/60 mt-1.5 font-body">
@@ -533,13 +536,13 @@ const EditArticlePage = () => {
                 Backdate Publish
             </summary>
             <div className="mt-3">
-            <p className="text-[11px] text-muted-foreground/60 mb-2 font-body">Publish with a past date so the article appears as if it was posted earlier.</p>
+            <p className="text-[11px] text-muted-foreground/60 mb-2 font-body">Publish with a past date so the article appears as if it was posted earlier. Times are in Dominica time (AST, UTC-4).</p>
             <input
               type="datetime-local"
               aria-label="Backdate Publish"
               value={backdateAt}
               onChange={(e) => setBackdateAt(e.target.value)}
-              max={new Date().toISOString().slice(0, 16)}
+              max={toDominicaInput(new Date())}
               className={INPUT_CLASSES}
             />
             <button type="button" onClick={handleBackdatePublish} disabled={backdating || !backdateAt} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-50">

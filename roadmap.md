@@ -78,3 +78,11 @@
 - [x] Add link-only floating controls to shared CMS editor; verified New/Edit and phone, read schedule/pages/live consumers.
 - [x] Move previews below Publishing Options in both article forms; verified in the browser.
 - [x] Show the Facebook caption in the mockup, matching the existing post content; verified without sending posts.
+
+# Admin panel fixes (Dec 28)
+- [x] Image Backup loads with the CMS sign-in, reads stories from where they are stored, and only re-checks while running.
+- [x] Top-bar search no longer has duplicate entries errors.
+- [x] Scheduling and backdating read times as Dominica time on every form; Schedule opens the New Article form.
+- [x] Automatic publisher skips stories in the Recycle Bin.
+- [x] Sign-in warns when AI features could not be switched on. Password check stays in the browser (owner's choice).
+
