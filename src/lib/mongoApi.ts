@@ -1,3 +1,4 @@
+import type { SocialPlan } from "../../supabase/functions/_shared/socialPlan";
 import type { LivePhoto } from "../../supabase/functions/_shared/livePhotos";
 /**
  * Frontend helper for calling the mongo-api edge function.
@@ -81,7 +82,7 @@ async function del<T>(params: Record<string, string>): Promise<T> {
 
 // ─── Article types ────────────────────────────────────────────────────────────
 
-export interface FacebookPostStatus { status: "sending" | "posted" | "unconfirmed" | "failed"; url: string | null; error: string | null }
+export interface FacebookPostStatus { status: "sending" | "scheduled" | "posted" | "unconfirmed" | "failed"; url: string | null; error: string | null; scheduledFor?: string | null }
 
 export interface MongoArticle {
   id: string;
@@ -104,6 +105,7 @@ export interface MongoArticle {
   author_id: string | null;
   created_at: string | null;
   updated_at: string | null;
+  social_plan?: SocialPlan;
   facebook_post?: FacebookPostStatus | null;
   twitter_post?: FacebookPostStatus | null;
   // Full article only:
@@ -266,6 +268,7 @@ export interface CreateLiveUpdatePayload {
 }
 
 export interface CreateArticlePayload {
+  social_plan?: SocialPlan;
   title: string;
   slug: string;
   excerpt: string;

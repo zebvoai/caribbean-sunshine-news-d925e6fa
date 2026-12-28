@@ -1,4 +1,5 @@
 import { getLivePhotos, type LivePhoto } from "./livePhotos.ts";
+import { socialPostTiming, type SocialPlan } from "./socialPlan.ts";
 
 /** Posts new live timeline entries and newly published articles to the newsroom's Facebook Page using the private Zernio project secret. */
 
@@ -7,9 +8,11 @@ const SITE_URL = "https://www.dominicanews.dm";
 const MAX_PHOTOS = 10;
 
 export interface FacebookPostResult {
-  status: "sending" | "posted" | "unconfirmed" | "failed";
+  status: "sending" | "scheduled" | "posted" | "unconfirmed" | "failed";
   url: string | null;
   error: string | null;
+  providerPostId?: string;
+  scheduledFor?: string;
 }
 
 interface Coverage { slug?: string; status?: string }
@@ -70,6 +73,7 @@ interface Deps {
   zernioKey: string | undefined;
   sleep?: (ms: number) => Promise<void>;
   pollAttempts?: number;
+  socialPlan?: SocialPlan;
 }
 
 const failed = (error: string): FacebookPostResult => ({ status: "failed", url: null, error: error.slice(0, 200) });
@@ -105,11 +109,12 @@ async function publishOnce(deps: Deps, accountId: string, post: { content: strin
       content: post.content,
       ...(post.mediaItems.length ? { mediaItems: post.mediaItems } : {}),
       platforms: [{ platform: "facebook", accountId }],
-      publishNow: true,
+      ...socialPostTiming(deps.socialPlan),
     }),
   });
   const postId = created?.id;
   if (!postId) return failed("Zernio did not return a post");
+  if ("scheduledFor" in socialPostTiming(deps.socialPlan)) return { status: "scheduled", url: null, error: null, providerPostId: postId, scheduledFor: new Date(`${deps.socialPlan!.scheduledFor}-04:00`).toISOString() };
   const sleep = deps.sleep || ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   for (let i = 0; i < attempts; i++) {
     await sleep(3000);
@@ -158,6 +163,7 @@ export const ARTICLE_SHARE_WINDOW_MS = 72 * 60 * 60 * 1000;
 const STALE_SENDING_MS = 10 * 60 * 1000;
 
 interface Article {
+  socialPlan?: SocialPlan;
   slug?: string | null;
   title?: string | null;
   excerpt?: string | null;
@@ -173,6 +179,7 @@ interface Article {
 export function shouldShareArticle(article: Article | null | undefined, now = new Date()): boolean {
   if (!article?.slug || !article.title?.trim()) return false;
   if (article.status !== "published" || article.deletedAt) return false;
+  if (article.socialPlan?.facebook === false) return false;
   const published = article.publishedAt || article.createdAt;
   if (!published || now.getTime() - new Date(published).getTime() > ARTICLE_SHARE_WINDOW_MS) return false;
   const state = article.facebook?.status;
@@ -205,7 +212,7 @@ export async function shareArticleToFacebook(articles: ArticleCollection, _id: u
   const claim = await articles.updateOne({ _id, ...seen }, { $set: { facebook: { status: "sending", url: null, error: null, at: now } } });
   if (claim.modifiedCount !== 1) return null;
   // Facebook can take over a minute to confirm a link post, so articles wait longer than live updates.
-  const result = await publish(buildArticlePost(article), `article-${String(_id)}`, { ...deps, pollAttempts: deps.pollAttempts ?? 40 });
+  const result = await publish(buildArticlePost(article), `article-${String(_id)}`, { ...deps, socialPlan: article.socialPlan, pollAttempts: deps.pollAttempts ?? 40 });
   await articles.updateOne({ _id }, { $set: { facebook: { ...result, at: new Date() } } });
   return result;
 }

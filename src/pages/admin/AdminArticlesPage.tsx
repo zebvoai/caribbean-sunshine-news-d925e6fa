@@ -291,6 +291,7 @@ const AdminArticlesPage = () => {
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-body text-xs text-muted-foreground">
                       {article.twitter_post && (
                         <span data-testid="article-x-status">
+                          {article.twitter_post.status === "scheduled" && `Scheduled on X${article.twitter_post.scheduledFor ? ` · ${formatAdminDate(article.twitter_post.scheduledFor)}` : ""}`}
                           {article.twitter_post.status === "sending" && "Sending to X…"}
                           {article.twitter_post.status === "unconfirmed" && "Sent to X; not confirmed yet. Check @Dominicanewsdm."}
                           {article.twitter_post.status === "posted" && (article.twitter_post.url
@@ -301,6 +302,7 @@ const AdminArticlesPage = () => {
                       )}
                       {article.facebook_post && (
                         <span data-testid="article-facebook-status">
+                          {article.facebook_post.status === "scheduled" && `Scheduled on Facebook${article.facebook_post.scheduledFor ? ` · ${formatAdminDate(article.facebook_post.scheduledFor)}` : ""}`}
                           {article.facebook_post.status === "sending" && "Sending to Facebook…"}
                           {article.facebook_post.status === "unconfirmed" && (
                             <>

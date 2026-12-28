@@ -139,7 +139,7 @@ const ImageUploader = ({
 
   return (
     <div
-      className="space-y-4"
+      className="space-y-4 rounded-xl border border-border bg-background p-3 sm:p-4"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -167,6 +167,7 @@ const ImageUploader = ({
               <button
                 type="button"
                 onClick={() => { onImageUrlChange(""); setUrlInput(""); }}
+                aria-label="Remove cover image"
                 className="absolute top-2 right-2 bg-background/80 rounded-full p-1 hover:bg-background transition-colors"
               >
                 <X className="h-4 w-4" />
@@ -215,7 +216,7 @@ const ImageUploader = ({
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={uploading}
-                className="w-full border-2 border-dashed border-border rounded-lg p-8 flex flex-col items-center gap-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className={`w-full rounded-lg flex items-center justify-center gap-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${imageUrl ? "border border-border p-3" : "border-2 border-dashed border-border p-8 flex-col"}`}
               >
                 {uploading ? (
                   <>
@@ -225,9 +226,9 @@ const ImageUploader = ({
                   </>
                 ) : (
                   <>
-                    <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                    <span className="text-sm font-medium text-foreground">Click or drag & drop image</span>
-                    <span className="text-xs text-muted-foreground">JPG, PNG, GIF, WebP — max 10MB</span>
+                    <ImageIcon className={`${imageUrl ? "h-4 w-4" : "h-8 w-8"} text-muted-foreground`} />
+                    <span className="text-sm font-medium text-foreground">{imageUrl ? "Replace cover image" : "Click or drag & drop image"}</span>
+                    {!imageUrl && <span className="text-xs text-muted-foreground">JPG, PNG, GIF, WebP — max 10MB</span>}
                   </>
                 )}
               </button>

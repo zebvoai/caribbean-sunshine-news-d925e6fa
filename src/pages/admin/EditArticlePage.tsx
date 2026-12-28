@@ -3,6 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
+import DiscardArticleChanges from "@/components/admin/DiscardArticleChanges";
+import ArticleSocialOptions, { defaultSocialPlan } from "@/components/admin/ArticleSocialOptions";
 import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, ArrowLeft, History, Sparkles } from "lucide-react";
 import SeoCharCount from "@/components/admin/SeoCharCount";
@@ -104,6 +106,9 @@ const EditArticlePage = () => {
   const [body, setBody] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState("");
   const [coverImageAlt, setCoverImageAlt] = useState("");
+  const [socialPlan, setSocialPlan] = useState(defaultSocialPlan);
+  const [facebookLocked, setFacebookLocked] = useState(false);
+  const [twitterLocked, setTwitterLocked] = useState(false);
   const [seoH1, setSeoH1] = useState("");
   const [authorId, setAuthorId] = useState("");
   const [primaryCategoryId, setPrimaryCategoryId] = useState("");
@@ -172,6 +177,9 @@ const EditArticlePage = () => {
         setCategories(cats);
         setAuthors(auths);
         setAvailableTags(tagsData);
+        setSocialPlan(article.social_plan || defaultSocialPlan);
+        setFacebookLocked(["posted", "scheduled", "sending", "unconfirmed"].includes(article.facebook_post?.status || ""));
+        setTwitterLocked(["posted", "scheduled", "sending", "unconfirmed"].includes(article.twitter_post?.status || ""));
         setTitle(article.title || "");
         setSlug(article.slug || "");
         setExcerpt(article.excerpt || "");
@@ -198,6 +206,7 @@ const EditArticlePage = () => {
   }, [id]);
 
   const buildPayload = (status: "draft" | "published" | "scheduled", scheduledAt?: string) => ({
+    social_plan: socialPlan,
     title: title.trim(),
     slug: slug.trim(),
     excerpt: excerpt.trim(),
@@ -323,6 +332,7 @@ const EditArticlePage = () => {
         >
           <ArrowLeft className="h-4 w-4" /> Back to Articles
         </button>
+        <div className="mb-4 flex justify-end"><DiscardArticleChanges disabled={saving || publishing} /></div>
         <h1 className="text-2xl font-heading font-bold text-foreground">Edit Article</h1>
         <p className="text-sm text-muted-foreground mt-1">Update all details below. Fields marked * are required.</p>
       </div>
@@ -411,24 +421,6 @@ const EditArticlePage = () => {
           </div>
 
           <div>
-            <label className={LABEL_CLASSES}>
-              SEO H1 Override <span className="text-muted-foreground font-normal">(optional)</span>{" "}
-              <span className="text-[11px] font-normal text-muted-foreground">{seoH1.length}/90</span>
-            </label>
-            <input
-              type="text"
-              value={seoH1}
-              onChange={(e) => setSeoH1(e.target.value.substring(0, 90))}
-              placeholder='e.g. "Roseau man charged with theft — Dominica News"'
-              className={INPUT_CLASSES}
-            />
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              Optional keyword-rich headline shown on the article page. Leave blank to use the meta title. Ideal when the meta title omits "Dominica" or the primary entity.
-            </p>
-          </div>
-
-
-          <div>
             <label className={LABEL_CLASSES}>Article Body *</label>
             <RichTextEditor value={body} onChange={setBody} />
           </div>
@@ -449,29 +441,37 @@ const EditArticlePage = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={LABEL_CLASSES}>Author</label>
+              <div className="relative">
               <select
+                aria-label="Author"
                 value={authorId}
                 onChange={(e) => setAuthorId(e.target.value)}
-                className={`${INPUT_CLASSES} bg-background`}
+                className={`${INPUT_CLASSES} appearance-none !pr-10 bg-background`}
               >
                 <option value="">Select author...</option>
                 {authors.map((a) => (
                   <option key={a.id} value={a.id}>{a.full_name}</option>
                 ))}
               </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
             </div>
             <div>
               <label className={LABEL_CLASSES}>Primary Category</label>
+              <div className="relative">
               <select
+                aria-label="Primary Category"
                 value={primaryCategoryId}
                 onChange={(e) => setPrimaryCategoryId(e.target.value)}
-                className={`${INPUT_CLASSES} bg-background`}
+                className={`${INPUT_CLASSES} appearance-none !pr-10 bg-background`}
               >
                 <option value="">Select category...</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
             </div>
           </div>
 
@@ -529,6 +529,7 @@ const EditArticlePage = () => {
 
         {/* Publishing Options */}
         <Section title="Publishing Options">
+          <ArticleSocialOptions value={socialPlan} onChange={setSocialPlan} facebookLocked={facebookLocked} twitterLocked={twitterLocked} />
           <div className="divide-y divide-border">
             <Toggle checked={isPinned} onChange={setIsPinned} label="Pin Article" icon={Pin} />
             <Toggle checked={isFeatured} onChange={setIsFeatured} label="Featured Story" icon={Star} />

@@ -4,6 +4,8 @@ import { useSeoGenerator } from "@/hooks/useSeoGenerator";
 import { toast } from "sonner";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import ImageUploader from "@/components/admin/ImageUploader";
+import DiscardArticleChanges from "@/components/admin/DiscardArticleChanges";
+import ArticleSocialOptions, { defaultSocialPlan } from "@/components/admin/ArticleSocialOptions";
 import type { SocialEmbed } from "@/components/admin/SocialEmbedsEditor";
 import { Save, Send, Clock, Pin, Star, Zap, Loader2, ChevronDown, ChevronUp, History, Sparkles, ArrowLeft, FileText, Image as ImageIcon, Users, Settings2, Search, PenLine } from "lucide-react";
 import SeoCharCount from "@/components/admin/SeoCharCount";
@@ -114,6 +116,9 @@ const CreateArticlePage = () => {
   const [body, setBody] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState("");
   const [coverImageAlt, setCoverImageAlt] = useState("");
+  const [socialPlan, setSocialPlan] = useState(defaultSocialPlan);
+  const [facebookLocked, setFacebookLocked] = useState(false);
+  const [twitterLocked, setTwitterLocked] = useState(false);
   const [seoH1, setSeoH1] = useState("");
   const [authorId, setAuthorId] = useState("");
   const [primaryCategoryId, setPrimaryCategoryId] = useState("");
@@ -194,6 +199,7 @@ const CreateArticlePage = () => {
     if (coverImageUrl && !coverImageAlt.trim()) { toast.error("Cover image alt text is required for SEO and accessibility"); return null; }
 
     const payload = {
+      social_plan: socialPlan,
       title: title.trim(),
       slug: slug.trim(),
       excerpt: excerpt.trim(),
@@ -306,7 +312,8 @@ const CreateArticlePage = () => {
               <p className="mt-0.5 text-xs text-muted-foreground">Your next story starts here. Changes are not saved automatically.</p>
             </div>
           </div>
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <DiscardArticleChanges disabled={saving || publishing} />
             <button type="button" onClick={handleSaveDraft} disabled={saving}
               className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-muted disabled:opacity-60 sm:flex-none">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save as Draft
@@ -443,11 +450,12 @@ const CreateArticlePage = () => {
           <div className="grid grid-cols-1 gap-4">
             <div>
               <label className={LABEL_CLASSES}>Author</label>
+              <div className="relative">
               <select
                 aria-label="Author"
                 value={authorId}
                 onChange={(e) => setAuthorId(e.target.value)}
-                className={`${INPUT_CLASSES} bg-background`}
+                className={`${INPUT_CLASSES} appearance-none !pr-10 bg-background`}
               >
                 <option value="">Select author...</option>
                 {authors.map((a) => (
@@ -456,20 +464,25 @@ const CreateArticlePage = () => {
                   </option>
                 ))}
               </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
             </div>
             <div>
               <label className={LABEL_CLASSES}>Primary Category</label>
+              <div className="relative">
               <select
                 aria-label="Primary Category"
                 value={primaryCategoryId}
                 onChange={(e) => setPrimaryCategoryId(e.target.value)}
-                className={`${INPUT_CLASSES} bg-background`}
+                className={`${INPUT_CLASSES} appearance-none !pr-10 bg-background`}
               >
                 <option value="">Select category...</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
+                <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              </div>
             </div>
           </div>
 
@@ -529,6 +542,7 @@ const CreateArticlePage = () => {
 
         {/* Publishing Options */}
         <Section title="Publishing Options" id="article-publishing" icon={Settings2} description="Control how and when your story appears." collapsible>
+          <ArticleSocialOptions value={socialPlan} onChange={setSocialPlan} facebookLocked={facebookLocked} twitterLocked={twitterLocked} />
           <div className="divide-y divide-border">
             <Toggle checked={isPinned} onChange={setIsPinned} label="Pin Article" icon={Pin} />
             <Toggle checked={isFeatured} onChange={setIsFeatured} label="Featured Story" icon={Star} />

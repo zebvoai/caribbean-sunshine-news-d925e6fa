@@ -50,3 +50,10 @@
 - [x] Add phone/computer Google Search, Google News, Facebook and X mockups with arrow navigation.
 - [x] Improve Create Live Blog layout and guidance without changing publishing behaviour.
 - [x] Replace the Breaking News tab with controls in the Published article list.
+
+# Article form cleanup
+- [x] Combine cover preview and replacement controls; align author/category arrows.
+- [x] Add confirmed Discard Changes to New and Edit Article; hide SEO H1 Override without clearing stored values.
+- [x] Check both forms, cover replacement and discard without writing stories.
+- [x] Add default-on Facebook/X choices and social scheduling with Dominica timezone to article forms and publication paths.
+- [x] Verify independent social opt-outs and provider scheduling without posting live content.

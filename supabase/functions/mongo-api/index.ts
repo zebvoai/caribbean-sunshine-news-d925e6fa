@@ -4,6 +4,7 @@ import { MongoClient, ObjectId } from "npm:mongodb@6";
 import { pingIndexNow } from "../_shared/indexnow.ts";
 import { confirmArticleShare, publishEntryToFacebook, shareArticleToFacebook, shouldPostToFacebook } from "../_shared/facebookPost.ts";
 import { publishEntryToX, shareArticleToX } from "../_shared/twitterPost.ts";
+import { validateSocialPlan, defaultSocialPlan } from "../_shared/socialPlan.ts";
 import { resolveSlugConflict } from "./slugConflict.ts";
 
 const facebookDeps = () => ({
@@ -159,8 +160,9 @@ const normalizeArticle = (doc: any, full = false) => {
     tags: doc.tags || [],
     created_at: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updated_at: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
-    twitter_post: doc.twitter?.status ? { status: doc.twitter.status, url: doc.twitter.url || null, error: doc.twitter.error || null } : null,
-    facebook_post: doc.facebook?.status ? { status: doc.facebook.status, url: doc.facebook.url || null, error: doc.facebook.error || null } : null,
+    social_plan: doc.socialPlan || defaultSocialPlan,
+    twitter_post: doc.twitter?.status ? { status: doc.twitter.status, url: doc.twitter.url || null, error: doc.twitter.error || null, scheduledFor: doc.twitter.scheduledFor || null } : null,
+    facebook_post: doc.facebook?.status ? { status: doc.facebook.status, url: doc.facebook.url || null, error: doc.facebook.error || null, scheduledFor: doc.facebook.scheduledFor || null } : null,
   };
 
   base.authors = doc._author
@@ -435,10 +437,16 @@ Deno.serve(async (req) => {
         const id = url.searchParams.get("id");
         if (!id) return jsonError("id required", 400);
         const body = await req.json();
+        let socialPlan;
+        if (body.social_plan !== undefined) {
+          try { socialPlan = validateSocialPlan(body.social_plan); }
+          catch (error) { return jsonError(error instanceof Error ? error.message : "Invalid social settings", 400); }
+        }
         const now = new Date();
         const update: any = {
           updatedAt: now,
         };
+        if (socialPlan) update.socialPlan = socialPlan;
         if (body.title !== undefined) update.title = body.title;
         if (body.slug !== undefined) update.slug = body.slug;
         if (body.body !== undefined) update.content = body.body;
@@ -483,14 +491,18 @@ Deno.serve(async (req) => {
         if (!slugCheck.ok) return jsonError(slugCheck.message, 409);
         const before = await db.collection("articles").findOne(
           { _id: new ObjectId(id) },
-          { projection: { status: 1 } }
+          { projection: { status: 1, socialPlan: 1, facebook: 1, twitter: 1 } }
         );
         await db.collection("articles").updateOne(
           { _id: new ObjectId(id) },
           { $set: update }
         );
         // Only the moment an article becomes published shares it; later edits never do.
-        if (before && before.status !== "published" && update.status === "published") shareOnFacebook(new ObjectId(id));
+        const newlyRequestedSocial = before?.status === "published" && socialPlan && (
+          (socialPlan.facebook && !before.facebook?.status && (before.socialPlan?.facebook === false || socialPlan.scheduledFor !== (before.socialPlan?.scheduledFor ?? null))) ||
+          (socialPlan.twitter && !before.twitter?.status && (before.socialPlan?.twitter === false || socialPlan.scheduledFor !== (before.socialPlan?.scheduledFor ?? null)))
+        );
+        if (before && ((before.status !== "published" && update.status === "published") || newlyRequestedSocial)) shareOnFacebook(new ObjectId(id));
         try {
           const saved = await db.collection("articles").findOne(
             { _id: new ObjectId(id) },
@@ -504,8 +516,14 @@ Deno.serve(async (req) => {
       // CREATE
       if (req.method === "POST") {
         const body = await req.json();
+        let socialPlan;
+        if (body.social_plan !== undefined) {
+          try { socialPlan = validateSocialPlan(body.social_plan); }
+          catch (error) { return jsonError(error instanceof Error ? error.message : "Invalid social settings", 400); }
+        }
         const now = new Date();
         const doc: any = {
+          socialPlan: socialPlan || defaultSocialPlan,
           title: body.title,
           slug: body.slug,
           content: body.body || "",

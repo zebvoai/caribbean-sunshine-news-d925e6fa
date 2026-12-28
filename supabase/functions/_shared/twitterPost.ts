@@ -1,9 +1,10 @@
 import { buildFacebookPost, htmlToText, shouldPostToFacebook, shouldShareArticle, type FacebookPostResult } from "./facebookPost.ts";
+import { socialPostTiming, type SocialPlan } from "./socialPlan.ts";
 
 const BASE = "https://api.zernio.com/v2";
 const USER_ID = "2029869568035037184";
 const HANDLE = "dominicanewsdm";
-interface Deps { fetch: typeof fetch; zernioKey?: string; sleep?: (ms: number) => Promise<void>; pollAttempts?: number }
+interface Deps { fetch: typeof fetch; zernioKey?: string; sleep?: (ms: number) => Promise<void>; pollAttempts?: number; socialPlan?: SocialPlan }
 interface Collection { findOne(filter: unknown): Promise<any>; updateOne(filter: unknown, update: unknown): Promise<{ modifiedCount: number }> }
 type Result = FacebookPostResult & { providerPostId?: string };
 const failure = (error: string): Result => ({ status: "failed", url: null, error: error.slice(0, 200) });
@@ -26,7 +27,7 @@ export function buildXEntryPost(coverage: any, entry: any) {
   return { content: conciseXCaption(headline, `https://www.dominicanews.dm/live/${coverage.slug}#update-${entry.id}`), mediaItems: original.mediaItems.slice(0, 4) };
 }
 export function shouldShareOnX(article: any, now = new Date()) {
-  return shouldShareArticle(article ? { ...article, facebook: article.twitter } : article, now);
+  return shouldShareArticle(article ? { ...article, socialPlan: article.socialPlan ? { ...article.socialPlan, facebook: article.socialPlan.twitter } : undefined, facebook: article.twitter } : article, now);
 }
 
 async function call(deps: Deps, path: string, init: RequestInit = {}) {
@@ -53,9 +54,10 @@ export async function publishOnX(post: { content: string; mediaItems: unknown[] 
     const accounts = await call(deps, "/accounts?platform=twitter&status=connected&search=Dominicanewsdm");
     const matches = (accounts?.data || []).filter((a: any) => a.platform === "twitter" && a.platformUserId === USER_ID && a.username?.replace(/^@/, "").toLowerCase() === HANDLE && !a.needsReconnection);
     if (matches.length !== 1) return failure("@Dominicanewsdm is unavailable or ambiguous in Zernio");
-    const created = await call(deps, "/posts", { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ content: post.content, ...(post.mediaItems.length ? { mediaItems: post.mediaItems } : {}), platforms: [{ platform: "twitter", accountId: matches[0].id }], publishNow: true }) });
+    const created = await call(deps, "/posts", { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ content: post.content, ...(post.mediaItems.length ? { mediaItems: post.mediaItems } : {}), platforms: [{ platform: "twitter", accountId: matches[0].id }], ...socialPostTiming(deps.socialPlan) }) });
     providerPostId = created?.id;
     if (!providerPostId) return { status: "unconfirmed", url: null, error: "Zernio accepted the request without a post ID" };
+    if ("scheduledFor" in socialPostTiming(deps.socialPlan)) return { status: "scheduled", url: null, error: null, providerPostId, scheduledFor: new Date(`${deps.socialPlan!.scheduledFor}-04:00`).toISOString() };
     for (let i = 0; i < (deps.pollAttempts ?? 10); i++) {
       await (deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(3000);
       const saved = await call(deps, `/posts/${providerPostId}`).catch(() => null);
@@ -77,7 +79,7 @@ export async function shareArticleToX(articles: Collection, _id: unknown, deps: 
   const seen = article.twitter ? { "twitter.status": article.twitter.status, "twitter.at": article.twitter.at ?? null } : { twitter: null };
   const claim = await articles.updateOne({ _id, ...seen, status: "published", deletedAt: null }, { $set: { twitter: { status: "sending", url: null, error: null, at: now } } });
   if (claim.modifiedCount !== 1) return null;
-  const result = await publishOnX(buildXArticlePost(article), `x-article-${String(_id)}`, deps);
+  const result = await publishOnX(buildXArticlePost(article), `x-article-${String(_id)}`, { ...deps, socialPlan: article.socialPlan });
   await articles.updateOne({ _id }, { $set: { twitter: { ...result, at: new Date() } } });
   return result;
 }
