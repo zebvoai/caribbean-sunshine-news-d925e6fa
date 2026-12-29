@@ -11,7 +11,7 @@ import SiteFooter from "@/components/SiteFooter";
 import BreakingTicker from "@/components/BreakingTicker";
 import TrendingSidebar from "@/components/TrendingSidebar";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
-import { getProxiedAssetUrl, getOptimizedImageUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getProxiedAssetUrl, getOptimizedImageUrl, responsiveImageSrcSet, retryImageFallback } from "@/lib/networkProxy";
 import type { NewsArticle } from "@/data/newsData";
 import { mergeHomeNews, newsTimestamp } from "@/lib/homeNewsOrder";
 
@@ -215,7 +215,7 @@ const Index = () => {
       }
     : null;
   const heroImageForPreload = heroArticle?.image
-    ? getOptimizedImageUrl(heroArticle.image, { width: 1200, format: "webp", quality: 68 })
+    ? getOptimizedImageUrl(heroArticle.image, { width: 1200, format: "webp", quality: 68, resize: "contain" })
     : "";
   const itemListLd = mappedArticles.length > 0
     ? {
@@ -355,7 +355,9 @@ const Index = () => {
                   <div className="flex gap-5 items-start bg-card rounded-2xl p-5 border border-destructive/10 hover:border-destructive/25 hover:shadow-card-hover transition-all duration-500 card-lift">
                     {u.cover_image_url && (
                       <img
-                        src={getOptimizedImageUrl(u.cover_image_url, { width: 320, height: 224, format: "webp", quality: 75 })}
+                        src={getOptimizedImageUrl(u.cover_image_url, { width: 320, height: 224, format: "webp", quality: 75, resize: "contain" })}
+                        srcSet={responsiveImageSrcSet(u.cover_image_url, [160, 320, 480], { format: "webp", quality: 75, resize: "contain" })}
+                        sizes="(max-width: 640px) 112px, 160px"
                         alt={u.cover_image_alt || u.title}
                         loading="lazy"
                         referrerPolicy="no-referrer"
@@ -363,6 +365,8 @@ const Index = () => {
                           const img = e.currentTarget;
                           if (!img.dataset.originalTried) {
                             img.dataset.originalTried = "true";
+                            img.removeAttribute("srcset");
+                            img.removeAttribute("sizes");
                             img.src = getProxiedAssetUrl(u.cover_image_url);
                             return;
                           }
@@ -371,7 +375,7 @@ const Index = () => {
                           img.dataset.fallbackApplied = "true";
                           img.src = "/placeholder.svg";
                         }}
-                        className="w-40 h-28 object-cover rounded-xl flex-shrink-0 group-hover:opacity-90 transition-opacity shadow-sm"
+                        className="h-28 w-40 flex-shrink-0 rounded-xl bg-muted object-contain shadow-sm transition-opacity group-hover:opacity-90"
                       />
                     )}
                     <div className="flex-1 min-w-0">

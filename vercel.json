@@ -8,11 +8,21 @@
   "headers": [
     {
       "source": "/admin/:path*",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     },
     {
       "source": "/admin",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     },
     {
       "source": "/api/storage/:path*",
@@ -29,6 +39,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800, stale-if-error=604800"
+        }
+      ]
+    },
+    {
+      "source": "/assets/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     }
@@ -156,8 +175,96 @@
       "destination": "https://xqzffikjyrdmbuptreyj.supabase.co/functions/v1/rss?category=:slug"
     },
     {
-      "source": "/(.*)",
+      "source": "/category/:slug",
       "destination": "/index.html"
+    },
+    {
+      "source": "/search",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/live",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/page/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/obituaries",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/people/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/authors",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/feed",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/author/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tag/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/roseau-news",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portsmouth-news",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/hurricane-season-dominica",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dominica-elections",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dominica-carnival-:year",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/wcmf-:year",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/miss-dominica-:year",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/news/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/live/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/not-found"
     }
   ]
 }

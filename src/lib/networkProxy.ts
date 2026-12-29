@@ -151,6 +151,17 @@ export const getDirectAssetUrl = (url: string | null | undefined): string => {
   return raw;
 };
 
+/** Build a width-based srcset using the same WebP renderer as the single image URL. */
+export const responsiveImageSrcSet = (
+  url: string | null | undefined,
+  widths: number[],
+  opts: ImageOptimizeOptions = {}
+): string =>
+  Array.from(new Set(widths.filter((width) => Number.isFinite(width) && width > 0)))
+    .sort((a, b) => a - b)
+    .map((width) => `${getOptimizedImageUrl(url, { ...opts, width })} ${width}w`)
+    .join(", ");
+
 /**
  * Ordered list of URLs to try for one image: optimized → proxied original → direct storage.
  * Deduplicated, empty entries removed.

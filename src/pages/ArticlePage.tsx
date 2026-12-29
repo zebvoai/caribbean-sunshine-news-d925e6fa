@@ -10,7 +10,7 @@ import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import { mongoApi } from "@/lib/mongoApi";
 import { getCachedArticle, fetchArticle } from "@/lib/articleCache";
-import { getProxiedAssetUrl, getOptimizedImageUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getProxiedAssetUrl, getOptimizedImageUrl, responsiveImageSrcSet, retryImageFallback } from "@/lib/networkProxy";
 import PageLoader from "@/components/PageLoader";
 import SocialEmbedRenderer from "@/components/SocialEmbedRenderer";
 import InlineArticleBody from "@/components/InlineArticleBody";
@@ -116,16 +116,18 @@ const RelatedCard = ({ article }: { article: RelatedArticle }) => (
     <div className="aspect-[16/9] overflow-hidden bg-muted">
       {article.cover_image_url ? (
         <img
-          src={getOptimizedImageUrl(article.cover_image_url, { width: 640, format: "webp", quality: 72 })}
+          src={getOptimizedImageUrl(article.cover_image_url, { width: 640, format: "webp", quality: 72, resize: "contain" })}
+          srcSet={responsiveImageSrcSet(article.cover_image_url, [320, 480, 640], { format: "webp", quality: 72, resize: "contain" })}
+          sizes="(max-width: 640px) 100vw, 320px"
           alt={article.title}
           width={640}
           height={360}
-          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+          className="h-full w-full object-contain group-hover:scale-[1.04] transition-transform duration-500"
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={(e) => {
             const img = e.currentTarget;
-            if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.src = getProxiedAssetUrl(article.cover_image_url); return; }
+            if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.removeAttribute("srcset"); img.removeAttribute("sizes"); img.src = getProxiedAssetUrl(article.cover_image_url); return; }
             if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
             img.dataset.fallbackApplied = "true";
             img.src = "/placeholder.svg";
@@ -532,8 +534,8 @@ const ArticlePage = () => {
         {article.cover_image_url && (
           <figure className="mb-12 -mx-4 md:mx-0 md:rounded-2xl overflow-hidden shadow-card-hover">
             <img
-              src={getOptimizedImageUrl(article.cover_image_url, { width: 1200, format: "webp", quality: 75 })}
-              srcSet={[480, 800, 1200].map((w) => `${getOptimizedImageUrl(article.cover_image_url, { width: w, format: "webp", quality: 75 })} ${w}w`).join(", ")}
+              src={getOptimizedImageUrl(article.cover_image_url, { width: 1200, format: "webp", quality: 75, resize: "contain" })}
+              srcSet={responsiveImageSrcSet(article.cover_image_url, [480, 800, 1200], { format: "webp", quality: 75, resize: "contain" })}
               sizes="(max-width: 768px) 100vw, 768px"
               width={1200}
               height={675}
@@ -556,7 +558,7 @@ const ArticlePage = () => {
                 img.dataset.fallbackApplied = "true";
                 img.src = "/placeholder.svg";
               }}
-              className="w-full max-h-[560px] object-cover"
+              className="h-auto max-h-[560px] w-full bg-muted object-contain"
             />
             {article.cover_image_alt && (
               <figcaption className="text-[11px] text-muted-foreground text-center py-3 px-4 bg-muted/20 font-body italic">
@@ -644,7 +646,7 @@ const ArticlePage = () => {
               <div className="shrink-0">
                 {article.authors.avatar_url ? (
                   <img
-                    src={getOptimizedImageUrl(article.authors.avatar_url, { width: 160, height: 160, format: "webp", quality: 78 })}
+                    src={getOptimizedImageUrl(article.authors.avatar_url, { width: 160, height: 160, format: "webp", quality: 78, resize: "contain" })}
                     alt={article.authors.full_name}
                     width={80}
                     height={80}
@@ -661,7 +663,7 @@ const ArticlePage = () => {
                       img.dataset.fallbackApplied = "true";
                       img.src = "/placeholder.svg";
                     }}
-                    className="w-16 h-16 rounded-full object-cover border-2 border-border ring-2 ring-primary/10"
+                    className="h-16 w-16 rounded-full bg-muted object-contain border-2 border-border ring-2 ring-primary/10"
                   />
                 ) : (
                   <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center border-2 border-border">
@@ -722,17 +724,19 @@ const ArticlePage = () => {
                       {a.cover_image_url && (
                         <div className="aspect-video overflow-hidden bg-muted">
                           <img
-                            src={getOptimizedImageUrl(a.cover_image_url, { width: 480, format: "webp", quality: 72 })}
+                            src={getOptimizedImageUrl(a.cover_image_url, { width: 480, format: "webp", quality: 72, resize: "contain" })}
+                            srcSet={responsiveImageSrcSet(a.cover_image_url, [240, 360, 480], { format: "webp", quality: 72, resize: "contain" })}
+                            sizes="(max-width: 640px) 100vw, 240px"
                             alt={a.title}
                             width={480}
                             height={270}
                             loading="lazy"
                             onError={(e) => {
                               const img = e.currentTarget;
-                              if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.src = getProxiedAssetUrl(a.cover_image_url); return; }
+                              if (!img.dataset.originalTried) { img.dataset.originalTried = "true"; img.removeAttribute("srcset"); img.removeAttribute("sizes"); img.src = getProxiedAssetUrl(a.cover_image_url); return; }
                               img.style.display = "none";
                             }}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            className="h-full w-full object-contain group-hover:scale-105 transition-transform"
                           />
                         </div>
                       )}

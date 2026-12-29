@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { mongoApi, MongoLiveUpdate, LiveBlogEntry } from "@/lib/mongoApi";
-import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, responsiveImageSrcSet, retryImageFallback } from "@/lib/networkProxy";
 import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
@@ -172,7 +172,7 @@ const LiveUpdatePage = () => {
 
   const isSample = update.id === "sample-live";
   const coverSrc = update.cover_image_url
-    ? getOptimizedImageUrl(update.cover_image_url, { width: 1200, height: 675, format: "webp", quality: 78 })
+    ? getOptimizedImageUrl(update.cover_image_url, { width: 1200, height: 675, format: "webp", quality: 78, resize: "contain" })
     : null;
   const pinnedEntries = entries.filter((e) => e.is_pinned);
   const authors = update.authors?.length ? update.authors : ["Dominica News"];
@@ -317,16 +317,20 @@ const LiveUpdatePage = () => {
             <figure className="min-w-0">
               <img
                 src={coverSrc}
+                srcSet={responsiveImageSrcSet(update.cover_image_url, [480, 800, 1200], { format: "webp", quality: 78, resize: "contain" })}
+                sizes="(max-width: 1024px) 100vw, 50vw"
                 alt={update.cover_image_alt || update.title}
                 width={1600}
                 height={900}
                 {...{ fetchpriority: "high" }}
-                className="aspect-video w-full rounded-xl object-cover"
+                className="h-auto max-h-[560px] w-full rounded-xl bg-muted object-contain"
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   const img = e.currentTarget;
                   if (!img.dataset.originalTried) {
                     img.dataset.originalTried = "true";
+                    img.removeAttribute("srcset");
+                    img.removeAttribute("sizes");
                     img.src = getProxiedAssetUrl(update.cover_image_url);
                     return;
                   }

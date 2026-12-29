@@ -149,7 +149,7 @@ const AuthorPage = () => {
         <header className="mb-10 flex flex-col sm:flex-row items-start sm:items-center gap-6 pb-8 border-b border-border">
           {author.avatar_url ? (
             <img
-              src={getOptimizedImageUrl(author.avatar_url, { width: 224, height: 224, format: "webp", quality: 78 })}
+              src={getOptimizedImageUrl(author.avatar_url, { width: 224, height: 224, format: "webp", quality: 78, resize: "contain" })}
               alt={`${author.full_name} — ${author.role || "reporter"} at Dominica News`}
               width={112}
               height={112}
@@ -164,7 +164,7 @@ const AuthorPage = () => {
                 }
                 img.style.display = "none";
               }}
-              className="w-28 h-28 rounded-full object-cover border border-border"
+              className="h-28 w-28 rounded-full bg-muted object-contain border border-border"
             />
           ) : (
             <div className="w-28 h-28 rounded-full bg-primary/10 text-primary font-heading font-bold text-3xl flex items-center justify-center">

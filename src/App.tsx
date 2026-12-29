@@ -1,6 +1,4 @@
-import { useState, useCallback, useEffect, Suspense } from "react";
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+import { lazy, useState, useCallback, useEffect, Suspense } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
@@ -9,6 +7,8 @@ import ScrollToTop from "./components/ScrollToTop";
 import AdsRouteControl from "./components/AdsRouteControl";
 import Index from "./pages/Index";
 import { lazyRoute, lazyNamed, installLinkPrefetch } from "./lib/routePrefetch";
+
+const DeferredToasts = lazy(() => import("./components/DeferredToasts"));
 
 const starts = (p: string) => (path: string) => path.startsWith(p);
 const is = (p: string) => (path: string) => path === p;
@@ -63,6 +63,17 @@ const AdminBackupPage = A(() => import("./pages/admin/AdminBackupPage"));
 const queryClient = new QueryClient();
 
 const App = () => {
+  const [loadToasts, setLoadToasts] = useState(false);
+
+  useEffect(() => {
+    const idle = (window as any).requestIdleCallback;
+    if (idle) {
+      const id = idle(() => setLoadToasts(true), { timeout: 1500 });
+      return () => (window as any).cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => setLoadToasts(true), 300);
+    return () => window.clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     installLinkPrefetch();
@@ -71,8 +82,7 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
-        <Sonner />
+        {loadToasts && <Suspense fallback={null}><DeferredToasts /></Suspense>}
         <BrowserRouter>
           <ScrollToTop />
           <AdsRouteControl />

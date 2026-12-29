@@ -99,3 +99,17 @@
 - [x] Allow published articles to be shared on Facebook or X after being unselected at publication, including older stories.
 - [x] Add duplicate-protected admin Share now actions and CMS-session renewal for manual sharing.
 - [x] Verify opted-out/older sharing and both admin actions with regression tests.
+
+# Git and publishing check
+- [x] Checked local Git remotes and publish state; external Git sync status remains visible in Project Settings → Git, and publishing updates the live frontend from the latest saved commit.
+
+# Render-blocking resource reduction
+- [x] Defer non-critical toast JavaScript until browser idle and keep route-level code splitting.
+- [x] Load the production CSS asynchronously with inline base styles and a no-JavaScript fallback.
+- [x] Build and browser-check homepage/article rendering, deferred assets, and browser errors.
+
+# Performance and missing-page requests
+- [x] Resize oversized images through the existing WebP renderer and provide responsive sources for their displayed dimensions; browser-checked homepage and article.
+- [x] Return a real 404 for unknown paths through the Vercel fallback function and show a custom page with site links; handler response tested, live Vercel response pending deployment.
+- [x] Preserve public story, live and author images' natural proportions with contained or automatic-height rendering; browser-checked with no overflow.
+- [x] Cache hashed CSS and JavaScript assets for one year with immutable headers in Vercel; live response headers pending deployment.

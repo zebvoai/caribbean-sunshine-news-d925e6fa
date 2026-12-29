@@ -6,7 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
-import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, responsiveImageSrcSet, retryImageFallback } from "@/lib/networkProxy";
 
 const ARTICLES_PER_PAGE = 20;
 
@@ -130,7 +130,9 @@ const FeedPage = () => {
                   >
                     {a.cover_image_url && (
                       <img
-                        src={getOptimizedImageUrl(a.cover_image_url, { width: 288, height: 192, format: "webp", quality: 75 })}
+                        src={getOptimizedImageUrl(a.cover_image_url, { width: 288, height: 192, format: "webp", quality: 75, resize: "contain" })}
+                        srcSet={responsiveImageSrcSet(a.cover_image_url, [144, 288, 432], { format: "webp", quality: 75, resize: "contain" })}
+                        sizes="(max-width: 640px) 96px, 144px"
                         alt={a.cover_image_alt || a.title}
                         width={144}
                         height={96}
@@ -140,6 +142,8 @@ const FeedPage = () => {
                           const img = e.currentTarget;
                           if (!img.dataset.originalTried) {
                             img.dataset.originalTried = "true";
+                            img.removeAttribute("srcset");
+                            img.removeAttribute("sizes");
                             img.src = getProxiedAssetUrl(a.cover_image_url);
                             return;
                           }
@@ -148,7 +152,7 @@ const FeedPage = () => {
                           img.dataset.fallbackApplied = "true";
                           img.src = "/placeholder.svg";
                         }}
-                        className="w-24 h-20 sm:w-36 sm:h-24 object-cover rounded-xl flex-shrink-0 shadow-sm"
+                        className="h-20 w-24 flex-shrink-0 rounded-xl bg-muted object-contain shadow-sm sm:h-24 sm:w-36"
                       />
                     )}
                     <div className="flex-1 min-w-0">

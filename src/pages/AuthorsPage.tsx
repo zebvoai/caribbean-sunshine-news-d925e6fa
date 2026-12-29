@@ -112,7 +112,7 @@ const AuthorsPage = () => {
                   <div className="flex items-center gap-4 mb-4">
                     {a.avatar_url ? (
                       <img
-                        src={getOptimizedImageUrl(a.avatar_url, { width: 128, height: 128, format: "webp", quality: 78 })}
+                        src={getOptimizedImageUrl(a.avatar_url, { width: 128, height: 128, format: "webp", quality: 78, resize: "contain" })}
                         width={64}
                         height={64}
                         alt={`${a.full_name} — ${a.role || "reporter"} at Dominica News`}
@@ -126,7 +126,7 @@ const AuthorsPage = () => {
                           }
                           img.style.display = "none";
                         }}
-                        className="w-16 h-16 rounded-full object-cover border border-border"
+                        className="h-16 w-16 rounded-full bg-muted object-contain border border-border"
                       />
                     ) : (
                       <div className="w-16 h-16 rounded-full bg-primary/10 text-primary font-heading font-bold text-xl flex items-center justify-center">

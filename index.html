@@ -43,6 +43,12 @@
     <meta name="google-adsense-account" content="ca-pub-5869551342924342" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#16a34a" />
+    <!-- Critical base styles stay inline while the full stylesheet loads asynchronously. -->
+    <style>
+      html, body { min-height: 100%; }
+      body { margin: 0; background: hsl(40 20% 97%); color: hsl(220 20% 12%); }
+      #root { min-height: 100vh; }
+    </style>
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="googlebot" content="index, follow" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico">

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { TrendingUp, ArrowUpRight } from "lucide-react";
 import type { NewsArticle } from "@/data/newsData";
-import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, responsiveImageSrcSet, retryImageFallback } from "@/lib/networkProxy";
 
 interface TrendingItem extends NewsArticle {
   slug: string;
@@ -24,7 +24,7 @@ const TrendingSidebar = ({ articles }: { articles: TrendingItem[] }) => {
       <div className="space-y-0">
         {articles.slice(0, 5).map((article, i) => {
           const rawImage = article.image?.trim() ?? "";
-          const imgSrc = getOptimizedImageUrl(rawImage, { width: 128, height: 128, format: "webp", quality: 75 });
+          const imgSrc = getOptimizedImageUrl(rawImage, { width: 128, height: 128, format: "webp", quality: 75, resize: "contain" });
           const originalSrc = getProxiedAssetUrl(rawImage);
           return (
             <Link
@@ -51,16 +51,20 @@ const TrendingSidebar = ({ articles }: { articles: TrendingItem[] }) => {
                 <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 shadow-sm">
                   <img
                     src={imgSrc}
+                    srcSet={responsiveImageSrcSet(rawImage, [64, 128, 256], { format: "webp", quality: 75, resize: "contain" })}
+                    sizes="64px"
                     alt=""
                     width={64}
                     height={64}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    className="h-full w-full object-contain group-hover:scale-110 transition-transform duration-500"
                     onError={(e) => {
                       const img = e.currentTarget;
                       if (!img.dataset.originalTried) {
                         img.dataset.originalTried = "true";
+                        img.removeAttribute("srcset");
+                        img.removeAttribute("sizes");
                         img.src = originalSrc;
                         return;
                       }

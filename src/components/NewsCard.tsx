@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { NewsArticle } from "@/data/newsData";
-import { buildImageCandidates, getOptimizedImageUrl } from "@/lib/networkProxy";
+import { buildImageCandidates, getOptimizedImageUrl, responsiveImageSrcSet } from "@/lib/networkProxy";
 
 export const HERO_IMAGE_WIDTHS = [480, 800, 1200];
 export const HERO_IMAGE_SIZES = "(max-width: 768px) calc(100vw - 2rem), (max-width: 1280px) 60vw, 672px";
 export const heroSrcSet = (raw: string) =>
-  HERO_IMAGE_WIDTHS.map((w) => `${getOptimizedImageUrl(raw, { width: w, format: "webp", quality: 68 })} ${w}w`).join(", ");
+  responsiveImageSrcSet(raw, HERO_IMAGE_WIDTHS, { format: "webp", quality: 68, resize: "contain" });
 
 export interface NewsCardProps {
   article: NewsArticle;
@@ -23,9 +23,9 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
   // Ordered fallbacks: WebP transform → same-origin proxy → direct storage URL.
   // Prevents a transient proxy 502 from permanently showing "No image".
   const candidates = useMemo(() => {
-    if (variant === "hero") return buildImageCandidates(raw, { width: 1200, format: "webp", quality: 68 });
-    if (variant === "compact") return buildImageCandidates(raw, { width: 240, height: 240, format: "webp", quality: 72 });
-    return buildImageCandidates(raw, { width: 800, format: "webp", quality: 75 });
+    if (variant === "hero") return buildImageCandidates(raw, { width: 1200, format: "webp", quality: 68, resize: "contain" });
+    if (variant === "compact") return buildImageCandidates(raw, { width: 240, height: 240, format: "webp", quality: 72, resize: "contain" });
+    return buildImageCandidates(raw, { width: 800, format: "webp", quality: 75, resize: "contain" });
   }, [raw, variant]);
 
   const [attempt, setAttempt] = useState(0);
@@ -52,7 +52,7 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
     return (
       <article className="group relative bg-card rounded-3xl overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-700 cursor-pointer card-lift">
         <div className="grid md:grid-cols-[1.2fr_1fr] gap-0">
-          <div className="relative overflow-hidden aspect-[4/3] md:aspect-auto md:min-h-[440px]">
+          <div className="relative overflow-hidden aspect-[4/3] md:aspect-auto md:min-h-[440px] bg-muted">
             {!exhausted && src ? (
               <img
                 src={src}
@@ -66,7 +66,7 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
                 decoding="async"
                 referrerPolicy="no-referrer"
                 onError={handleError}
-                className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-[1200ms] ease-out"
+                className="h-full w-full object-contain group-hover:scale-[1.04] transition-transform duration-[1200ms] ease-out"
               />
             ) : (
               <div className="w-full h-full bg-muted flex items-center justify-center">
@@ -111,10 +111,12 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
   if (variant === "compact") {
     return (
       <article className="group flex gap-4 items-start cursor-pointer py-3.5">
-        <div className="relative overflow-hidden rounded-xl flex-shrink-0 w-24 h-24 shadow-sm">
+        <div className="relative overflow-hidden rounded-xl flex-shrink-0 w-24 h-24 bg-muted shadow-sm">
           {!exhausted && src ? (
             <img
               src={src}
+              srcSet={attempt === 0 && raw ? responsiveImageSrcSet(raw, [96, 192, 288], { format: "webp", quality: 72, resize: "contain" }) : undefined}
+              sizes={attempt === 0 && raw ? "96px" : undefined}
               alt={altText}
               width={96}
               height={96}
@@ -122,7 +124,7 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
               decoding="async"
               referrerPolicy="no-referrer"
               onError={handleError}
-              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+              className="h-full w-full object-contain group-hover:scale-110 transition-transform duration-500"
             />
           ) : (
             <div className="w-full h-full bg-muted" />
@@ -143,10 +145,12 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
 
   return (
     <article className="group bg-card rounded-2xl overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-500 cursor-pointer flex flex-col h-full card-lift border border-border/40">
-      <div className="relative overflow-hidden">
+      <div className="relative aspect-[16/10] overflow-hidden bg-muted">
         {!exhausted && src ? (
           <img
             src={src}
+            srcSet={attempt === 0 && raw ? responsiveImageSrcSet(raw, [320, 480, 640, 800], { format: "webp", quality: 75, resize: "contain" }) : undefined}
+            sizes={attempt === 0 && raw ? "(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) 50vw, 33vw" : undefined}
             alt={altText}
             width={800}
             height={500}
@@ -154,7 +158,7 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
             decoding="async"
             referrerPolicy="no-referrer"
             onError={handleError}
-            className="w-full aspect-[16/10] object-cover group-hover:scale-[1.06] transition-transform duration-[800ms] ease-out"
+            className="h-full w-full object-contain group-hover:scale-[1.06] transition-transform duration-[800ms] ease-out"
           />
         ) : (
           <div className="w-full aspect-[16/10] bg-muted flex items-center justify-center">

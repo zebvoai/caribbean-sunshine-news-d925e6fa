@@ -6,7 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import { mongoApi, MongoLiveUpdate } from "@/lib/mongoApi";
-import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, responsiveImageSrcSet, retryImageFallback } from "@/lib/networkProxy";
 import { Radio } from "lucide-react";
 
 const formatDate = (iso: string) =>
@@ -29,7 +29,9 @@ const LiveUpdateCard = ({ update }: { update: MongoLiveUpdate }) => (
     <div className="rounded-lg border border-border bg-card overflow-hidden hover:shadow-md transition-shadow">
       {update.cover_image_url && (
         <img
-          src={getOptimizedImageUrl(update.cover_image_url, { width: 640, format: "webp", quality: 75 })}
+          src={getOptimizedImageUrl(update.cover_image_url, { width: 640, format: "webp", quality: 75, resize: "contain" })}
+          srcSet={responsiveImageSrcSet(update.cover_image_url, [320, 480, 640], { format: "webp", quality: 75, resize: "contain" })}
+          sizes="(max-width: 640px) calc(100vw - 2rem), 33vw"
           alt={update.cover_image_alt || update.title}
           loading="lazy"
           referrerPolicy="no-referrer"
@@ -37,6 +39,8 @@ const LiveUpdateCard = ({ update }: { update: MongoLiveUpdate }) => (
             const img = e.currentTarget;
             if (!img.dataset.originalTried) {
               img.dataset.originalTried = "true";
+              img.removeAttribute("srcset");
+              img.removeAttribute("sizes");
               img.src = getProxiedAssetUrl(update.cover_image_url);
               return;
             }
@@ -48,7 +52,7 @@ const LiveUpdateCard = ({ update }: { update: MongoLiveUpdate }) => (
             img.dataset.fallbackApplied = "true";
             img.src = "/placeholder.svg";
           }}
-          className="w-full h-48 object-cover"
+          className="h-auto max-h-72 w-full bg-muted object-contain"
         />
       )}
       <div className="p-4">

@@ -3,7 +3,7 @@ import { Pin, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import type { LiveBlogEntry } from "@/lib/mongoApi";
 import { splitLiveEntry } from "@/lib/liveEntry";
-import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, responsiveImageSrcSet, retryImageFallback } from "@/lib/networkProxy";
 import InlineArticleBody from "@/components/InlineArticleBody";
 
 interface Props {
@@ -63,7 +63,9 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
             <DialogTrigger asChild>
               <button type="button" aria-label={photos.length > 1 ? `Open photo preview ${index + 1}` : "Open photo preview"} className="mx-auto block max-w-full rounded-lg cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <img
-            src={getOptimizedImageUrl(photo.url, { width: 900, format: "webp", quality: 78 })}
+            src={getOptimizedImageUrl(photo.url, { width: 900, format: "webp", quality: 78, resize: "contain" })}
+            srcSet={responsiveImageSrcSet(photo.url, [320, 640, 900], { format: "webp", quality: 78, resize: "contain" })}
+            sizes="(max-width: 640px) 50vw, 640px"
             alt={photo.alt || ""}
             loading="lazy"
             decoding="async"
@@ -73,6 +75,8 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
               const img = e.currentTarget;
               if (!img.dataset.originalTried) {
                 img.dataset.originalTried = "true";
+                img.removeAttribute("srcset");
+                img.removeAttribute("sizes");
                 img.src = getProxiedAssetUrl(photo.url);
                 return;
               }
@@ -85,7 +89,9 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
               <DialogTitle className="sr-only">Photo preview</DialogTitle>
               <DialogDescription className="sr-only">Full photo from this live update.</DialogDescription>
               <img
-                src={getOptimizedImageUrl(photo.url, { width: 1600, format: "webp", quality: 85 })}
+                src={getOptimizedImageUrl(photo.url, { width: 1600, format: "webp", quality: 85, resize: "contain" })}
+                srcSet={responsiveImageSrcSet(photo.url, [640, 1200, 1600], { format: "webp", quality: 85, resize: "contain" })}
+                sizes="(max-width: 1024px) 94vw, 1024px"
                 alt={photo.alt || "Live update photo"}
                 className="mx-auto block h-auto max-h-[75dvh] w-auto max-w-full object-contain"
                 referrerPolicy="no-referrer"
@@ -93,6 +99,8 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
                   const img = e.currentTarget;
                   if (!img.dataset.originalTried) {
                     img.dataset.originalTried = "true";
+                    img.removeAttribute("srcset");
+                    img.removeAttribute("sizes");
                     img.src = getProxiedAssetUrl(photo.url);
                     return;
                   }
