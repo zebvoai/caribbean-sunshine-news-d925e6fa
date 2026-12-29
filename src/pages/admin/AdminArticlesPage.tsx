@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PenLine, Eye, Pencil, Trash2, FileText, ExternalLink, ImageOff, Loader2, Pin, Star, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { SeoGenerationError, withCmsSession } from "@/lib/seoGenerator";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
 import { cn } from "@/lib/utils";
 import { formatAdminDate } from "@/lib/adminFormat";
@@ -35,6 +36,17 @@ const RowAction = ({ label, children }: { label: string; children: React.ReactEl
 );
 
 const ACTION_CLASS = "flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+
+const withSharingSession = <T,>(call: (token: string) => Promise<T>) => withCmsSession(async (token) => {
+  try {
+    return await call(token);
+  } catch (error) {
+    if ((error as { status?: number })?.status === 401) {
+      throw new SeoGenerationError("Your CMS session is missing or expired. Please try again.", "auth_required");
+    }
+    throw error;
+  }
+});
 
 const AdminArticlesPage = () => {
   const queryClient = useQueryClient();
@@ -119,7 +131,7 @@ const AdminArticlesPage = () => {
   const retryFacebook = async (article: MongoArticle) => {
     setSharingId(article.id);
     try {
-      const { facebook_post } = await mongoApi.shareArticleOnFacebook(article.id);
+      const { facebook_post } = await withSharingSession((token) => mongoApi.shareArticleOnFacebook(article.id, token));
       queryClient.setQueryData<MongoArticle[]>(listKey, (prev = []) => prev.map((a) => (a.id === article.id ? { ...a, facebook_post } : a)));
       if (facebook_post.status === "failed") toast.error(facebook_post.error || "Facebook post failed");
       else toast.success("Shared on Facebook");
@@ -133,7 +145,7 @@ const AdminArticlesPage = () => {
   const retryX = async (article: MongoArticle) => {
     setSharingId(article.id);
     try {
-      const { twitter_post } = await mongoApi.shareArticleOnX(article.id);
+      const { twitter_post } = await withSharingSession((token) => mongoApi.shareArticleOnX(article.id, token));
       queryClient.setQueryData<MongoArticle[]>(listKey, (prev = []) => prev.map((a) => (a.id === article.id ? { ...a, twitter_post } : a)));
       if (twitter_post.status === "failed") toast.error(twitter_post.error || "X post failed");
       else toast.success("Shared on X");
@@ -347,6 +359,36 @@ const AdminArticlesPage = () => {
                             </>
                           )}
                         </span>
+                      )}
+                    </div>
+                  )}
+
+                  {article.publication_status === "published" && (!article.facebook_post || !article.twitter_post) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-body text-xs" data-testid="article-share-actions">
+                      <span className="text-muted-foreground">Share now:</span>
+                      {!article.facebook_post && (
+                        <button
+                          type="button"
+                          data-testid="share-facebook"
+                          aria-label={`Share "${article.title}" on Facebook`}
+                          disabled={sharingId === article.id}
+                          onClick={() => retryFacebook(article)}
+                          className="font-medium text-primary underline disabled:opacity-50"
+                        >
+                          {sharingId === article.id ? "Sharing…" : "Share on Facebook"}
+                        </button>
+                      )}
+                      {!article.twitter_post && (
+                        <button
+                          type="button"
+                          data-testid="share-x"
+                          aria-label={`Share "${article.title}" on X`}
+                          disabled={sharingId === article.id}
+                          onClick={() => retryX(article)}
+                          className="font-medium text-primary underline disabled:opacity-50"
+                        >
+                          {sharingId === article.id ? "Sharing…" : "Share on X"}
+                        </button>
                       )}
                     </div>
                   )}

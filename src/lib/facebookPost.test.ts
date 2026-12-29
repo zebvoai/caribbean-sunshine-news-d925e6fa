@@ -176,6 +176,22 @@ describe("Facebook share for a published article", () => {
     expect(shouldShareArticle({ ...article, facebook: { status: "sending", at: now } }, now)).toBe(false);
     expect(shouldShareArticle({ ...article, facebook: { status: "failed" } }, now)).toBe(true);
   });
+  it("allows an explicit manual share after an opt-out or the automatic age window", async () => {
+    const fetch = okFetch();
+    const articles = collection({
+      ...article,
+      publishedAt: new Date("2026-12-10T11:00:00Z"),
+      socialPlan: { facebook: false, twitter: false, scheduledFor: "2099-01-01T09:00" },
+    });
+    expect(shouldShareArticle(articles.doc, now)).toBe(false);
+    expect(await shareArticleToFacebook(articles, "a1", deps(fetch), now)).toBeNull();
+    const result = await shareArticleToFacebook(articles, "a1", deps(fetch), now, { manual: true });
+    expect(result?.status).toBe("posted");
+    const create = fetch.mock.calls.find(([u, i]) => u.endsWith("/posts") && i?.method === "POST")!;
+    expect(JSON.parse(create[1]!.body as string)).toMatchObject({ publishNow: true });
+    expect(JSON.parse(create[1]!.body as string)).not.toHaveProperty("scheduledFor");
+    expect(articles.doc.socialPlan.facebook).toBe(false);
+  });
   it("posts once and records the result; a second attempt posts nothing", async () => {
     const fetch = okFetch();
     const articles = collection({ ...article });

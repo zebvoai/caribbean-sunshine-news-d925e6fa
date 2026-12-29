@@ -6,16 +6,22 @@ import { confirmArticleShare, publishEntryToFacebook, shareArticleToFacebook, sh
 import { publishEntryToX, shareArticleToX } from "../_shared/twitterPost.ts";
 import { validateSocialPlan, defaultSocialPlan } from "../_shared/socialPlan.ts";
 import { resolveSlugConflict } from "./slugConflict.ts";
+import { verifyAiSession } from "../_shared/cmsAccess.ts";
 
 const facebookDeps = () => ({
   fetch,
   zernioKey: Deno.env.get("ZERNIO_API_KEY"),
 });
+const hasCmsSession = (req: Request) => verifyAiSession(
+  req.headers.get("x-cms-ai-token") || "",
+  Deno.env.get("CMS_ADMIN_PASSWORD") || "",
+  Deno.env.get("CMS_AI_SESSION_SECRET") || "",
+);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-cms-ai-token",
   // Without this, browsers block PATCH/PUT/DELETE when the admin calls the function directly (preview and lovable.app hosts).
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
 };
@@ -401,31 +407,33 @@ Deno.serve(async (req) => {
       })));
     }
 
-    // Shares a recently published article that is not on Facebook yet, or confirms an unconfirmed share; it can never post one twice.
+    // Explicitly shares a published article that is not on Facebook yet, or confirms an unconfirmed share; it can never post one twice.
     if (resource === "articles/share-facebook" && req.method === "POST") {
       const id = url.searchParams.get("id");
       if (!id || !ObjectId.isValid(id)) return jsonError("id required", 400);
-      const result = await shareArticleToFacebook(db.collection("articles"), new ObjectId(id), { ...facebookDeps(), pollAttempts: 10 })
+      if (!hasCmsSession(req)) return jsonError("Your CMS session is missing or expired. Please try again.", 401);
+      const result = await shareArticleToFacebook(db.collection("articles"), new ObjectId(id), { ...facebookDeps(), pollAttempts: 10 }, new Date(), { manual: true })
         ?? await confirmArticleShare(db.collection("articles"), new ObjectId(id), facebookDeps());
-      if (!result) return jsonError("This article is already on Facebook, is not published, or is older than three days", 409);
+      if (!result) return jsonError("This article is already shared or being shared on Facebook, or is not published", 409);
       return jsonResponse({ facebook_post: { status: result.status, url: result.url, error: result.error } });
     }
 
-    // Shares a recently published article that is not on X yet; the same atomic claim prevents duplicate posts.
+    // Explicitly shares a published article that is not on X yet; the same atomic claim prevents duplicate posts.
     if (resource === "articles/share-x" && req.method === "POST") {
       const id = url.searchParams.get("id");
       if (!id || !ObjectId.isValid(id)) return jsonError("id required", 400);
-      const result = await shareArticleToX(db.collection("articles"), new ObjectId(id), { ...facebookDeps(), pollAttempts: 10 });
-      if (!result) return jsonError("This article is already on X, is not published, or is older than three days", 409);
+      if (!hasCmsSession(req)) return jsonError("Your CMS session is missing or expired. Please try again.", 401);
+      const result = await shareArticleToX(db.collection("articles"), new ObjectId(id), { ...facebookDeps(), pollAttempts: 10 }, new Date(), { manual: true });
+      if (!result) return jsonError("This article is already shared or being shared on X, or is not published", 409);
       return jsonResponse({ twitter_post: { status: result.status, url: result.url, error: result.error } });
     }
 
     if (resource === "articles") {
       // Runs after the response so a slow or failing Facebook post never delays or blocks saving.
-      const shareOnFacebook = (_id: ObjectId) => {
+      const shareOnFacebook = (_id: ObjectId, manual: { facebook?: boolean; twitter?: boolean } = {}) => {
         const task = Promise.allSettled([
-          shareArticleToFacebook(db.collection("articles"), _id, facebookDeps()),
-          shareArticleToX(db.collection("articles"), _id, facebookDeps()),
+          shareArticleToFacebook(db.collection("articles"), _id, facebookDeps(), new Date(), { manual: manual.facebook === true }),
+          shareArticleToX(db.collection("articles"), _id, facebookDeps(), new Date(), { manual: manual.twitter === true }),
         ]);
         (globalThis as any).EdgeRuntime?.waitUntil?.(task);
       };
@@ -506,12 +514,14 @@ Deno.serve(async (req) => {
           { _id: new ObjectId(id) },
           { $set: update }
         );
-        // Only the moment an article becomes published shares it; later edits never do.
-        const newlyRequestedSocial = before?.status === "published" && socialPlan && (
-          (socialPlan.facebook && !before.facebook?.status && (before.socialPlan?.facebook === false || socialPlan.scheduledFor !== (before.socialPlan?.scheduledFor ?? null))) ||
-          (socialPlan.twitter && !before.twitter?.status && (before.socialPlan?.twitter === false || socialPlan.scheduledFor !== (before.socialPlan?.scheduledFor ?? null)))
-        );
-        if (before && ((before.status !== "published" && update.status === "published") || newlyRequestedSocial)) shareOnFacebook(new ObjectId(id));
+        // A later edit may explicitly request a platform that was not selected at publication.
+        const requestedSocial = before?.status === "published" && socialPlan ? {
+          facebook: socialPlan.facebook && !before.facebook?.status && (before.socialPlan?.facebook === false || socialPlan.scheduledFor !== (before.socialPlan?.scheduledFor ?? null)),
+          twitter: socialPlan.twitter && !before.twitter?.status && (before.socialPlan?.twitter === false || socialPlan.scheduledFor !== (before.socialPlan?.scheduledFor ?? null)),
+        } : { facebook: false, twitter: false };
+        const newlyRequestedSocial = requestedSocial.facebook || requestedSocial.twitter;
+        if (before && before.status !== "published" && update.status === "published") shareOnFacebook(new ObjectId(id));
+        else if (newlyRequestedSocial) shareOnFacebook(new ObjectId(id), requestedSocial);
         try {
           const saved = await db.collection("articles").findOne(
             { _id: new ObjectId(id) },

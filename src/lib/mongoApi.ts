@@ -45,7 +45,9 @@ async function fetchJsonSafely<T>(url: string, init?: RequestInit): Promise<T> {
   const data = text ? JSON.parse(text) : {};
 
   if (!response.ok) {
-    throw new Error(data.error || `Request failed: ${response.status}`);
+    const error = new Error(data.error || `Request failed: ${response.status}`) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
   }
 
   return data as T;
@@ -70,10 +72,10 @@ async function get<T>(params: Record<string, string>, init?: RequestInit): Promi
   return requestWithFallback<T>(params, init);
 }
 
-async function post<T>(params: Record<string, string>, body: unknown): Promise<T> {
+async function post<T>(params: Record<string, string>, body: unknown, extraHeaders?: Record<string, string>): Promise<T> {
   return requestWithFallback<T>(params, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(extraHeaders || {}) },
     body: JSON.stringify(body),
   });
 }
@@ -373,14 +375,14 @@ export const mongoApi = {
     return del<{ success: boolean }>({ resource: "articles", id });
   },
 
-  /** Share a recently published article that is not on Facebook yet */
-  shareArticleOnFacebook(id: string): Promise<{ facebook_post: FacebookPostStatus }> {
-    return post<{ facebook_post: FacebookPostStatus }>({ resource: "articles/share-facebook", id }, {});
+  /** Explicitly share a published article that is not on Facebook yet */
+  shareArticleOnFacebook(id: string, cmsToken?: string): Promise<{ facebook_post: FacebookPostStatus }> {
+    return post<{ facebook_post: FacebookPostStatus }>({ resource: "articles/share-facebook", id }, {}, cmsToken ? { "x-cms-ai-token": cmsToken } : undefined);
   },
 
-  /** Share a recently published article that is not on X yet */
-  shareArticleOnX(id: string): Promise<{ twitter_post: FacebookPostStatus }> {
-    return post<{ twitter_post: FacebookPostStatus }>({ resource: "articles/share-x", id }, {});
+  /** Explicitly share a published article that is not on X yet */
+  shareArticleOnX(id: string, cmsToken?: string): Promise<{ twitter_post: FacebookPostStatus }> {
+    return post<{ twitter_post: FacebookPostStatus }>({ resource: "articles/share-x", id }, {}, cmsToken ? { "x-cms-ai-token": cmsToken } : undefined);
   },
 
   /** Increment view count for an article */

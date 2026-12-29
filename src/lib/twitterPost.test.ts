@@ -44,6 +44,21 @@ describe("X publish-once rules", () => {
   it.each(["posted", "unconfirmed", "sending"])("does not recreate a %s share", (status) => {
     expect(shouldShareOnX({ ...article, twitter: { status, at: now } }, now)).toBe(false);
   });
+  it("allows an explicit manual X share after an opt-out or the automatic age window", async () => {
+    const db = collection({
+      ...article,
+      publishedAt: "2026-12-20T00:00:00Z",
+      socialPlan: { facebook: false, twitter: false, scheduledFor: "2099-01-01T09:00" },
+    });
+    const d = deps();
+    expect(shouldShareOnX(db.doc, now)).toBe(false);
+    expect(await shareArticleToX(db, "a1", d, now)).toBeNull();
+    expect((await shareArticleToX(db, "a1", d, now, { manual: true }))?.status).toBe("posted");
+    const create = d.fetch.mock.calls.find(([, i]) => i?.method === "POST")!;
+    expect(JSON.parse(create[1]!.body as string)).toMatchObject({ publishNow: true });
+    expect(JSON.parse(create[1]!.body as string)).not.toHaveProperty("scheduledFor");
+    expect(db.doc.socialPlan.twitter).toBe(false);
+  });
   it("atomically claims and records only one X share without changing Facebook", async () => {
     const facebook = { status: "posted" };
     const db = collection({ ...article, facebook });

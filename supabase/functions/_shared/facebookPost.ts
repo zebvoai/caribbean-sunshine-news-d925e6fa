@@ -1,5 +1,5 @@
 import { getLivePhotos, type LivePhoto } from "./livePhotos.ts";
-import { socialPostTiming, type SocialPlan } from "./socialPlan.ts";
+import { defaultSocialPlan, socialPostTiming, type SocialPlan } from "./socialPlan.ts";
 
 /** Posts new live timeline entries and newly published articles to the newsroom's Facebook Page using the private Zernio project secret. */
 
@@ -189,13 +189,15 @@ interface Article {
   facebook?: { status?: string; at?: Date | string | null } | null;
 }
 
-/** An article is shared once: when it is published, visible, recent and not already on Facebook. */
-export function shouldShareArticle(article: Article | null | undefined, now = new Date()): boolean {
+export interface ShareArticleOptions { manual?: boolean }
+
+/** Automatic sharing is limited to recent stories; an explicit admin share may override the opt-out and age window. */
+export function shouldShareArticle(article: Article | null | undefined, now = new Date(), options: ShareArticleOptions = {}): boolean {
   if (!article?.slug || !article.title?.trim()) return false;
   if (article.status !== "published" || article.deletedAt) return false;
-  if (article.socialPlan?.facebook === false) return false;
+  if (!options.manual && article.socialPlan?.facebook === false) return false;
   const published = article.publishedAt || article.createdAt;
-  if (!published || now.getTime() - new Date(published).getTime() > ARTICLE_SHARE_WINDOW_MS) return false;
+  if (!options.manual && (!published || now.getTime() - new Date(published).getTime() > ARTICLE_SHARE_WINDOW_MS)) return false;
   const state = article.facebook?.status;
   if (!state || state === "failed") return true;
   // A share interrupted mid-send may be tried again; posted or unconfirmed ones never are.
@@ -219,14 +221,17 @@ interface ArticleCollection {
  * Shares one article if it qualifies and records the outcome on it as `facebook`.
  * The claim is atomic, so publishing, the scheduler and a manual retry can never post the same article twice.
  */
-export async function shareArticleToFacebook(articles: ArticleCollection, _id: unknown, deps: Deps, now = new Date()): Promise<FacebookPostResult | null> {
+export async function shareArticleToFacebook(articles: ArticleCollection, _id: unknown, deps: Deps, now = new Date(), options: ShareArticleOptions = {}): Promise<FacebookPostResult | null> {
   const article = await articles.findOne({ _id });
-  if (!shouldShareArticle(article, now)) return null;
+  if (!shouldShareArticle(article, now, options)) return null;
   const seen = article.facebook ? { "facebook.status": article.facebook.status, "facebook.at": article.facebook.at ?? null } : { facebook: null };
-  const claim = await articles.updateOne({ _id, ...seen }, { $set: { facebook: { status: "sending", url: null, error: null, at: now } } });
+  const claim = await articles.updateOne({ _id, ...seen, status: "published", deletedAt: null }, { $set: { facebook: { status: "sending", url: null, error: null, at: now } } });
   if (claim.modifiedCount !== 1) return null;
+  const socialPlan = options.manual
+    ? { ...(article.socialPlan || defaultSocialPlan), facebook: true, scheduledFor: null }
+    : article.socialPlan;
   // Facebook can take over a minute to confirm a link post, so articles wait longer than live updates.
-  const result = await publish(buildArticlePost(article), `article-${String(_id)}`, { ...deps, socialPlan: article.socialPlan, pollAttempts: deps.pollAttempts ?? 40 });
+  const result = await publish(buildArticlePost(article), `article-${String(_id)}`, { ...deps, socialPlan, pollAttempts: deps.pollAttempts ?? 40 });
   await articles.updateOne({ _id }, { $set: { facebook: { ...result, at: new Date() } } });
   return result;
 }

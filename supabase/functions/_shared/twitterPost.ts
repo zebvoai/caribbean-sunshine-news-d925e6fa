@@ -1,5 +1,5 @@
-import { buildFacebookPost, htmlToText, shouldPostToFacebook, shouldShareArticle, type FacebookPostResult } from "./facebookPost.ts";
-import { socialPostTiming, type SocialPlan } from "./socialPlan.ts";
+import { buildFacebookPost, htmlToText, shouldPostToFacebook, shouldShareArticle, type FacebookPostResult, type ShareArticleOptions } from "./facebookPost.ts";
+import { defaultSocialPlan, socialPostTiming, type SocialPlan } from "./socialPlan.ts";
 
 const BASE = "https://api.zernio.com/v2";
 const USER_ID = "2029869568035037184";
@@ -26,8 +26,8 @@ export function buildXEntryPost(coverage: any, entry: any) {
   const headline = `${entry.label === "breaking" ? "BREAKING: " : ""}${entry.title?.trim() || htmlToText(entry.content || "").split("\n\n")[0] || "Live update"}`;
   return { content: conciseXCaption(headline, `https://www.dominicanews.dm/live/${coverage.slug}#update-${entry.id}`), mediaItems: original.mediaItems.slice(0, 4) };
 }
-export function shouldShareOnX(article: any, now = new Date()) {
-  return shouldShareArticle(article ? { ...article, socialPlan: article.socialPlan ? { ...article.socialPlan, facebook: article.socialPlan.twitter } : undefined, facebook: article.twitter } : article, now);
+export function shouldShareOnX(article: any, now = new Date(), options: ShareArticleOptions = {}) {
+  return shouldShareArticle(article ? { ...article, socialPlan: article.socialPlan ? { ...article.socialPlan, facebook: article.socialPlan.twitter } : undefined, facebook: article.twitter } : article, now, options);
 }
 
 async function call(deps: Deps, path: string, init: RequestInit = {}) {
@@ -89,13 +89,16 @@ export async function publishOnX(post: { content: string; mediaItems: unknown[] 
   }
 }
 
-export async function shareArticleToX(articles: Collection, _id: unknown, deps: Deps, now = new Date()): Promise<Result | null> {
+export async function shareArticleToX(articles: Collection, _id: unknown, deps: Deps, now = new Date(), options: ShareArticleOptions = {}): Promise<Result | null> {
   const article = await articles.findOne({ _id });
-  if (!shouldShareOnX(article, now)) return null;
+  if (!shouldShareOnX(article, now, options)) return null;
   const seen = article.twitter ? { "twitter.status": article.twitter.status, "twitter.at": article.twitter.at ?? null } : { twitter: null };
   const claim = await articles.updateOne({ _id, ...seen, status: "published", deletedAt: null }, { $set: { twitter: { status: "sending", url: null, error: null, at: now } } });
   if (claim.modifiedCount !== 1) return null;
-  const result = await publishOnX(buildXArticlePost(article), `x-article-${String(_id)}`, { ...deps, socialPlan: article.socialPlan });
+  const socialPlan = options.manual
+    ? { ...(article.socialPlan || defaultSocialPlan), twitter: true, scheduledFor: null }
+    : article.socialPlan;
+  const result = await publishOnX(buildXArticlePost(article), `x-article-${String(_id)}`, { ...deps, socialPlan });
   await articles.updateOne({ _id }, { $set: { twitter: { ...result, at: new Date() } } });
   return result;
 }
