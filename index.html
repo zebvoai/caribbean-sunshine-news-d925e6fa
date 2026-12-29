@@ -43,7 +43,7 @@
     <meta name="google-adsense-account" content="ca-pub-5869551342924342" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#16a34a" />
-    <!-- Critical base styles stay inline while the full stylesheet loads asynchronously. -->
+    <!-- Base colors are inline; essential layout CSS loads before the first paint. -->
     <style>
       html, body { min-height: 100%; }
       body { margin: 0; background: hsl(40 20% 97%); color: hsl(220 20% 12%); }
@@ -58,10 +58,10 @@
     <link rel="dns-prefetch" href="https://xqzffikjyrdmbuptreyj.supabase.co" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Non-blocking web fonts: metric-matched fallbacks (index.css) render instantly without layout shift -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" />
-    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=swap" /></noscript>
+    <!-- Optional web fonts keep the fallback on slow connections rather than swapping after paint. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=optional" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=optional" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Serif:wght@400;600&display=optional" /></noscript>
     <title>Dominica News: Latest & Breaking News in Dominica</title>
 
     <meta name="description" data-rh="true" content="Dominica News is the leading independent newsroom in Dominica, with breaking news, politics, business, sports, weather and Caribbean updates every day.">

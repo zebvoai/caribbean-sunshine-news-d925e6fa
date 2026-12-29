@@ -100,7 +100,7 @@ const NavBar = () => {
           ref={scrollerRef}
           className="overflow-x-auto scrollbar-hide scroll-smooth px-4"
         >
-        <div className="flex items-center justify-start gap-0.5 w-max mx-auto">
+        <div className="flex items-center justify-start gap-0.5 w-max min-w-full">
 
           <Link
             to="/"

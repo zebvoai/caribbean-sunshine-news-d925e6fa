@@ -132,13 +132,13 @@ const Index = () => {
 
   const articles: MongoArticle[] = articlesPages?.pages.flat() ?? [];
 
-  // Render the lead story first; secondary feeds should not compete with its request.
+  // Resolve the small top-of-page feeds concurrently so they cannot reflow the lead story.
   const { data: breakingRaw = [], isPending: loadingBreaking } = useQuery({
     queryKey: ["articles", "breaking"],
     queryFn: () => mongoApi.getArticles({ status: "published", limit: 5, is_breaking: true }),
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
-    enabled: !activeCat && articlesPages !== undefined,
+    enabled: !activeCat,
   });
 
   const { data: liveUpdates = [], isPending: loadingLive } = useQuery({
@@ -146,7 +146,7 @@ const Index = () => {
     queryFn: () => mongoApi.getLiveUpdates(),
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
-    enabled: !activeCat && articlesPages !== undefined,
+    enabled: !activeCat,
   });
 
   const activeLiveUpdates = liveUpdates.filter((u) => u.is_live);
@@ -278,10 +278,13 @@ const Index = () => {
       )}
       {/* Reserve the ticker's space while it loads so the page doesn't jump */}
       {!activeCat && loadingBreaking && (
-        <div className="h-[42px] bg-destructive/5 border-b border-destructive/10" aria-hidden="true" />
+        <div className="h-[46px] bg-destructive/5 border-b border-destructive/10" aria-hidden="true" />
       )}
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
+      <main
+        aria-busy={!activeCat && (loadingLive || loadingBreaking)}
+        className={`max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12 ${!activeCat && (loadingLive || loadingBreaking) ? "invisible" : ""}`}
+      >
         {isCategory && (
           <nav aria-label="breadcrumb" className="-mb-4">
             <ol className="flex items-center gap-1.5 text-[13px] text-muted-foreground font-body flex-wrap">
@@ -341,13 +344,8 @@ const Index = () => {
 
 
         {/* Live Updates Section */}
-        {!activeCat && (loadingLive ? (
-          <section className="space-y-4">
-            <SectionHeader title="Live Updates" variant="live" loading />
-            <div className="h-24 skeleton-shimmer rounded-2xl" />
-          </section>
-        ) : activeLiveUpdates.length > 0 ? (
-          <section className="animate-fade-in-up">
+        {!activeCat && (activeLiveUpdates.length > 0 ? (
+          <section>
             <SectionHeader title="Live Updates" variant="live" />
             <div className="space-y-3">
               {activeLiveUpdates.map((u) => (
@@ -486,7 +484,9 @@ const Index = () => {
 
         {isCategory && <ArticleFAQ categorySlug={activeCat} />}
       </main>
-      <SiteFooter />
+      <div className={loadingArticles || (!activeCat && (loadingLive || loadingBreaking)) ? "invisible" : ""}>
+        <SiteFooter />
+      </div>
     </div>
   );
 };

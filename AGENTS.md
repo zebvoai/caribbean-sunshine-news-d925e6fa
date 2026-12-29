@@ -32,4 +32,5 @@
 - CMS date pickers convert through `src/lib/dominicaTime.ts` (Dominica time ⇄ exact instant) before sending or showing a time, because the server reads a bare picker value as UTC.
 - Browser calls to staff-only functions go through `withCmsSession` (src/lib/seoGenerator.ts), which renews a missing or expired CMS session once and retries, so editors never see a sign-in error mid-work.
 - Staff-only functions without per-user accounts verify the one-hour CMS session (`_shared/cmsAccess.ts`, `x-cms-ai-token`) issued at sign-in; Image Backup uses it and reads stories from MongoDB, not the Cloud tables.
+- Keep essential layout CSS blocking and fonts optional; delayed styling must not reflow visible content.
 

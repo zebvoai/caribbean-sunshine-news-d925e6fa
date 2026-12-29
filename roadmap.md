@@ -105,7 +105,7 @@
 
 # Render-blocking resource reduction
 - [x] Defer non-critical toast JavaScript until browser idle and keep route-level code splitting.
-- [x] Load the production CSS asynchronously with inline base styles and a no-JavaScript fallback.
+- [x] Keep essential layout CSS before first paint; defer optional fonts and non-critical JavaScript instead.
 - [x] Build and browser-check homepage/article rendering, deferred assets, and browser errors.
 
 # Performance and missing-page requests
@@ -113,3 +113,9 @@
 - [x] Return a real 404 for unknown paths through the Vercel fallback function and show a custom page with site links; handler response tested, live Vercel response pending deployment.
 - [x] Preserve public story, live and author images' natural proportions with contained or automatic-height rendering; browser-checked with no overflow.
 - [x] Cache hashed CSS and JavaScript assets for one year with immutable headers in Vercel; live response headers pending deployment.
+
+# Homepage layout stability
+- [x] Remove the collapsing live placeholder, anchor navigation to the left, and reserve weather width.
+- [x] Request live/breaking status concurrently and reveal the main region with its final top sections.
+- [x] Production browser checks: desktop CLS 0.002 / LCP 0.82s, phone CLS 0 / LCP 0.60s; all 166 tests passed.
+- [ ] Publish and verify the updated live version.

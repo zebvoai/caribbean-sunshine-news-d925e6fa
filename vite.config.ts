@@ -15,19 +15,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     mode === "development" && componentTagger(),
-    {
-      name: "defer-non-critical-css",
-      apply: "build" as const,
-      transformIndexHtml: {
-        order: "post" as const,
-        handler(html: string) {
-          return html.replace(
-            /<link\s+rel="stylesheet"\s+crossorigin\s+href="([^"]+\.css)"\s*\/?>(?=\s*<\/head>)/g,
-            (_match, href) => `<link rel="preload" as="style" href="${href}" onload="this.onload=null;this.rel='stylesheet'" />\n    <noscript><link rel="stylesheet" href="${href}" /></noscript>`,
-          );
-        },
-      },
-    },
   ].filter(Boolean),
   build: {
     rollupOptions: {
