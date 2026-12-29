@@ -1,4 +1,5 @@
 import { lazy, useState, useCallback, useEffect, Suspense } from "react";
+import { Helmet } from "react-helmet-async";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
@@ -82,6 +83,10 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <Helmet>
+          <meta property="og:image" content="https://www.dominicanews.dm/og-image.jpg" />
+          <meta name="twitter:image" content="https://www.dominicanews.dm/og-image.jpg" />
+        </Helmet>
         {loadToasts && <Suspense fallback={null}><DeferredToasts /></Suspense>}
         <BrowserRouter>
           <ScrollToTop />

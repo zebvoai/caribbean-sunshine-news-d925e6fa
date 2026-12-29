@@ -120,3 +120,8 @@
 - [x] Production browser checks: desktop CLS 0.002 / LCP 0.82s, phone CLS 0 / LCP 0.60s; all 166 tests passed.
 - [x] Published and browser-verified the Lovable website: desktop CLS 0.002 / LCP 1.41s, phone CLS 0 / LCP 0.61s.
 - [ ] Custom-domain verification waits for its Vercel deployment to update; it still serves the previous CSS/JS version.
+
+# Social preview image repair
+- [x] Restore homepage/category image tags and keep a shared fallback for public pages without their own image.
+- [x] Browser-checked twelve public page types and an article; confirmed the existing 1200×630 image returns HTTP 200 and crawler HTML includes image tags.
+- [ ] Publish the repair and confirm the homepage image tags remain present on the live Lovable website.

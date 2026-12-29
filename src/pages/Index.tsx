@@ -245,8 +245,16 @@ const Index = () => {
         <meta property="og:description" content={pageDesc} />
         <meta property="og:url" content={canonical} />
         <meta property="og:type" content="website" />
+        <meta property="og:image" content="https://www.dominicanews.dm/og-image.jpg" />
+        <meta property="og:image:secure_url" content="https://www.dominicanews.dm/og-image.jpg" />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="Dominica News — Latest and breaking news from Dominica" />
         <meta name="twitter:title" content={pageTitle} />
         <meta name="twitter:description" content={pageDesc} />
+        <meta name="twitter:image" content="https://www.dominicanews.dm/og-image.jpg" />
+        <meta name="twitter:image:alt" content="Dominica News — Latest and breaking news from Dominica" />
         <link rel="alternate" type="application/rss+xml" title={rssTitle} href={rssHref} />
         {heroImageForPreload && (
           <link
