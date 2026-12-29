@@ -12,7 +12,9 @@ const ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const isPreviewHost =
   typeof window !== "undefined" &&
   (window.location.hostname.includes("lovable.app") ||
-    window.location.hostname.includes("lovableproject.com"));
+    window.location.hostname.includes("lovableproject.com") ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
 
 const BASES = isPreviewHost ? [DIRECT_BASE] : [PROXY_BASE, DIRECT_BASE];
 
@@ -64,8 +66,8 @@ async function requestWithFallback<T>(params: Record<string, string>, init?: Req
   throw lastError || new Error("Request failed");
 }
 
-async function get<T>(params: Record<string, string>): Promise<T> {
-  return requestWithFallback<T>(params);
+async function get<T>(params: Record<string, string>, init?: RequestInit): Promise<T> {
+  return requestWithFallback<T>(params, init);
 }
 
 async function post<T>(params: Record<string, string>, body: unknown): Promise<T> {
@@ -332,7 +334,11 @@ export const mongoApi = {
     if (params.q) p.q = params.q;
     if (params.author_id) p.author_id = params.author_id;
     if (params.tag) p.tag = params.tag;
-    return get<MongoArticle[]>(p);
+    // Small public article lists are the homepage's critical request.
+    const init = params.status === "published" && (params.limit ?? 50) <= 12
+      ? ({ priority: "high" } as RequestInit)
+      : undefined;
+    return get<MongoArticle[]>(p, init);
   },
 
   /** Get a single published article by slug (includes body, author, category) */

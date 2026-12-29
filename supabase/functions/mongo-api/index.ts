@@ -221,10 +221,10 @@ const normalizeAuthor = (doc: any) => ({
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function jsonResponse(data: any, status = 200) {
+function jsonResponse(data: any, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders, ...extraHeaders, "Content-Type": "application/json" },
   });
 }
 
@@ -719,6 +719,9 @@ Deno.serve(async (req) => {
         categoryDocs.map((c: any) => [c._id.toString(), c])
       );
 
+      const listCache = status === "published" && limit <= 12
+        ? { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=300" }
+        : {};
       return jsonResponse(
         docs.map((d: any) =>
           normalizeArticle(
@@ -729,7 +732,9 @@ Deno.serve(async (req) => {
             },
             false
           )
-        )
+        ),
+        200,
+        listCache
       );
     }
 

@@ -15,6 +15,16 @@ import { getProxiedAssetUrl, getOptimizedImageUrl, retryImageFallback } from "@/
 import type { NewsArticle } from "@/data/newsData";
 import { mergeHomeNews, newsTimestamp } from "@/lib/homeNewsOrder";
 
+const ARTICLES_PER_PAGE = 12;
+
+// Start the critical homepage request before React's first render. Other routes
+// and category URLs keep their normal on-demand queries.
+let initialHomeArticles: Promise<MongoArticle[]> | null =
+  typeof window !== "undefined" &&
+  window.location.pathname === "/" &&
+  !new URLSearchParams(window.location.search).get("cat")
+    ? mongoApi.getArticles({ status: "published", limit: ARTICLES_PER_PAGE })
+    : null;
 
 const toNewsArticle = (a: MongoArticle): NewsArticle & { slug: string } => ({
   id: 0,
@@ -89,8 +99,6 @@ const Index = () => {
   const [searchParams] = useSearchParams();
   const routeParams = useParams();
   const activeCat = routeParams.slug || searchParams.get("cat");
-  const ARTICLES_PER_PAGE = 12;
-
   const {
     data: articlesPages,
     isLoading: loadingArticles,
@@ -101,6 +109,11 @@ const Index = () => {
     queryKey: ["articles-paged", activeCat || "home"],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => {
+      if (!activeCat && pageParam === 0 && initialHomeArticles) {
+        const request = initialHomeArticles;
+        initialHomeArticles = null;
+        return request;
+      }
       const params: Parameters<typeof mongoApi.getArticles>[0] = {
         status: "published",
         limit: ARTICLES_PER_PAGE,
@@ -119,20 +132,21 @@ const Index = () => {
 
   const articles: MongoArticle[] = articlesPages?.pages.flat() ?? [];
 
-  const { data: breakingRaw = [], isLoading: loadingBreaking } = useQuery({
+  // Render the lead story first; secondary feeds should not compete with its request.
+  const { data: breakingRaw = [], isPending: loadingBreaking } = useQuery({
     queryKey: ["articles", "breaking"],
     queryFn: () => mongoApi.getArticles({ status: "published", limit: 5, is_breaking: true }),
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
-    enabled: !activeCat,
+    enabled: !activeCat && articlesPages !== undefined,
   });
 
-  const { data: liveUpdates = [], isLoading: loadingLive } = useQuery({
+  const { data: liveUpdates = [], isPending: loadingLive } = useQuery({
     queryKey: ["live-updates-home"],
     queryFn: () => mongoApi.getLiveUpdates(),
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
-    enabled: !activeCat,
+    enabled: !activeCat && articlesPages !== undefined,
   });
 
   const activeLiveUpdates = liveUpdates.filter((u) => u.is_live);
@@ -201,7 +215,7 @@ const Index = () => {
       }
     : null;
   const heroImageForPreload = heroArticle?.image
-    ? getOptimizedImageUrl(heroArticle.image, { width: 1200, format: "webp", quality: 78 })
+    ? getOptimizedImageUrl(heroArticle.image, { width: 1200, format: "webp", quality: 68 })
     : "";
   const itemListLd = mappedArticles.length > 0
     ? {
@@ -418,7 +432,7 @@ const Index = () => {
             <div className="space-y-12">
               {/* Hero card */}
               {heroArticle && (
-                <Link to={`/news/${heroArticle.slug}`} className="block animate-fade-in-up">
+                <Link to={`/news/${heroArticle.slug}`} className="block">
                   <NewsCard article={heroArticle} isBreaking={heroArticle.is_breaking} variant="hero" priority />
                 </Link>
               )}

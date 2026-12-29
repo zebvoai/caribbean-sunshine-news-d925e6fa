@@ -29,9 +29,9 @@ export function lazyNamed<T extends ComponentType<any>>(
   return lazyRoute(test, () => loader().then((m) => ({ default: m[name] as T })), 2);
 }
 
-export function prefetchRoute(path: string) {
+export function prefetchRoute(path: string, includeArticle = true) {
   const m = /^\/news\/([^/?#]+)/.exec(path);
-  if (m) prefetchArticle(decodeURIComponent(m[1]));
+  if (m && includeArticle) prefetchArticle(decodeURIComponent(m[1]));
   for (const e of registry) {
     if (e.test(path) && !done.has(e.load)) {
       done.add(e.load);
@@ -80,7 +80,9 @@ export function installLinkPrefetch() {
       if (!en.isIntersecting) continue;
       const a = en.target as HTMLAnchorElement;
       io.unobserve(a);
-      if (a.origin === location.origin) idle(() => prefetchRoute(a.pathname));
+      // Visibility only needs the route chunk. Full article data and its cover
+      // image wait for an explicit hover/touch/focus intent.
+      if (a.origin === location.origin) idle(() => prefetchRoute(a.pathname, false));
     }
   }, { rootMargin: "200px" });
   const seen = new WeakSet<Element>();

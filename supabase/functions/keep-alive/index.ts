@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
     results.database = dbError ? `error: ${dbError.message}` : "ok";
 
     // 2. Touch the main data API function so its worker stays warm.
-    const apiUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/mongo-api?resource=categories`;
+    const apiUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/mongo-api?resource=articles&status=published&limit=12`;
     const apiRes = await fetch(apiUrl, {
       headers: {
         apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,

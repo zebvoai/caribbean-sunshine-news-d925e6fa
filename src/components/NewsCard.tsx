@@ -4,9 +4,9 @@ import type { NewsArticle } from "@/data/newsData";
 import { buildImageCandidates, getOptimizedImageUrl } from "@/lib/networkProxy";
 
 export const HERO_IMAGE_WIDTHS = [480, 800, 1200];
-export const HERO_IMAGE_SIZES = "(max-width: 768px) 100vw, 60vw";
+export const HERO_IMAGE_SIZES = "(max-width: 768px) calc(100vw - 2rem), (max-width: 1280px) 60vw, 672px";
 export const heroSrcSet = (raw: string) =>
-  HERO_IMAGE_WIDTHS.map((w) => `${getOptimizedImageUrl(raw, { width: w, format: "webp", quality: 72 })} ${w}w`).join(", ");
+  HERO_IMAGE_WIDTHS.map((w) => `${getOptimizedImageUrl(raw, { width: w, format: "webp", quality: 68 })} ${w}w`).join(", ");
 
 export interface NewsCardProps {
   article: NewsArticle;
@@ -23,7 +23,7 @@ const NewsCard = ({ article, isBreaking, isLiveEnded, variant = "default", prior
   // Ordered fallbacks: WebP transform → same-origin proxy → direct storage URL.
   // Prevents a transient proxy 502 from permanently showing "No image".
   const candidates = useMemo(() => {
-    if (variant === "hero") return buildImageCandidates(raw, { width: 1200, format: "webp", quality: 78 });
+    if (variant === "hero") return buildImageCandidates(raw, { width: 1200, format: "webp", quality: 68 });
     if (variant === "compact") return buildImageCandidates(raw, { width: 240, height: 240, format: "webp", quality: 72 });
     return buildImageCandidates(raw, { width: 800, format: "webp", quality: 75 });
   }, [raw, variant]);

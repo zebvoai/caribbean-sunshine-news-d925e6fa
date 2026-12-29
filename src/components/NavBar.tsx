@@ -26,6 +26,8 @@ const NavBar = () => {
     queryFn: () => mongoApi.getLiveUpdates(),
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
+    // On the homepage, Index starts this shared query after the lead story.
+    enabled: location.pathname !== "/",
   });
 
   const hasActiveLive = liveUpdates.some((u) => u.is_live);
