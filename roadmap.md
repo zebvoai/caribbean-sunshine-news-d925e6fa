@@ -118,4 +118,5 @@
 - [x] Remove the collapsing live placeholder, anchor navigation to the left, and reserve weather width.
 - [x] Request live/breaking status concurrently and reveal the main region with its final top sections.
 - [x] Production browser checks: desktop CLS 0.002 / LCP 0.82s, phone CLS 0 / LCP 0.60s; all 166 tests passed.
-- [ ] Publish and verify the updated live version.
+- [x] Published and browser-verified the Lovable website: desktop CLS 0.002 / LCP 1.41s, phone CLS 0 / LCP 0.61s.
+- [ ] Custom-domain verification waits for its Vercel deployment to update; it still serves the previous CSS/JS version.
