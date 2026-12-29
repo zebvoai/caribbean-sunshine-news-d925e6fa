@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, type SyntheticEvent } from "react";
 import SocialEmbedRenderer from "@/components/SocialEmbedRenderer";
 import ArticleVideoPlayer from "@/components/ArticleVideoPlayer";
 import { decodeEmbedCode, decodeHtmlAttr } from "@/lib/embedCode";
 import { applyEntityLinks, ensureImageAlts, extractHeadings, injectHeadingIds, countWords } from "@/lib/entityLinker";
+import { optimizeHtmlImages } from "@/lib/networkProxy";
 
 interface InlineArticleBodyProps {
   html: string;
@@ -32,7 +33,7 @@ const InlineArticleBody = ({
   showToc = true,
 }: InlineArticleBodyProps) => {
   const html = useMemo(() => {
-    let out = rawHtml || "";
+    let out = optimizeHtmlImages(rawHtml || "");
     if (imageAltFallback) out = ensureImageAlts(out, imageAltFallback);
     if (linkEntities) out = applyEntityLinks(out);
     return out;
@@ -115,6 +116,15 @@ const InlineArticleBody = ({
     return result;
   }, [htmlWithIds]);
 
+  const handleBodyImageError = (event: SyntheticEvent<HTMLDivElement>) => {
+    const img = event.target as HTMLImageElement;
+    if (img.tagName !== "IMG") return;
+    const original = img.dataset.originalSrc;
+    if (!original || img.dataset.originalTried === "true") return;
+    img.dataset.originalTried = "true";
+    img.src = original;
+  };
+
   const toc = headings.length > 0 && (
     <nav
       aria-label="Table of contents"
@@ -143,6 +153,7 @@ const InlineArticleBody = ({
         <div
           className={className}
           style={style}
+          onErrorCapture={handleBodyImageError}
           dangerouslySetInnerHTML={{ __html: htmlWithIds }}
         />
       </>
@@ -158,6 +169,7 @@ const InlineArticleBody = ({
             <div
               key={idx}
               className={className}
+              onErrorCapture={handleBodyImageError}
               dangerouslySetInnerHTML={{ __html: segment.content }}
             />
           ) : null;

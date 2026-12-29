@@ -8,7 +8,7 @@ import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import NewsCard from "@/components/NewsCard";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
-import { getProxiedAssetUrl } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl } from "@/lib/networkProxy";
 import type { NewsArticle } from "@/data/newsData";
 
 const SITE = "https://www.dominicanews.dm";
@@ -148,7 +148,24 @@ const AuthorPage = () => {
 
         <header className="mb-10 flex flex-col sm:flex-row items-start sm:items-center gap-6 pb-8 border-b border-border">
           {author.avatar_url ? (
-            <img src={author.avatar_url} alt={`${author.full_name} — ${author.role || "reporter"} at Dominica News`} width={112} height={112} loading="lazy" decoding="async" className="w-28 h-28 rounded-full object-cover border border-border" />
+            <img
+              src={getOptimizedImageUrl(author.avatar_url, { width: 224, height: 224, format: "webp", quality: 78 })}
+              alt={`${author.full_name} — ${author.role || "reporter"} at Dominica News`}
+              width={112}
+              height={112}
+              loading="lazy"
+              decoding="async"
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (!img.dataset.originalTried) {
+                  img.dataset.originalTried = "true";
+                  img.src = getProxiedAssetUrl(author.avatar_url);
+                  return;
+                }
+                img.style.display = "none";
+              }}
+              className="w-28 h-28 rounded-full object-cover border border-border"
+            />
           ) : (
             <div className="w-28 h-28 rounded-full bg-primary/10 text-primary font-heading font-bold text-3xl flex items-center justify-center">
               {author.full_name.charAt(0)}

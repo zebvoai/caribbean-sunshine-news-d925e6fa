@@ -372,6 +372,11 @@ export const mongoApi = {
     return post<{ facebook_post: FacebookPostStatus }>({ resource: "articles/share-facebook", id }, {});
   },
 
+  /** Share a recently published article that is not on X yet */
+  shareArticleOnX(id: string): Promise<{ twitter_post: FacebookPostStatus }> {
+    return post<{ twitter_post: FacebookPostStatus }>({ resource: "articles/share-x", id }, {});
+  },
+
   /** Increment view count for an article */
   incrementView(slug: string): Promise<{ success: boolean }> {
     return post<{ success: boolean }>({ resource: "articles/view" }, { slug });

@@ -54,6 +54,20 @@ export interface ImageOptimizeOptions {
  * - Adds width/format/quality query params for WebP conversion
  * - Falls back to the proxied original for non-Supabase URLs
  */
+const storageObjectPath = (pathname: string): string | null => {
+  const markers = [
+    "/storage/v1/object/public/",
+    "/storage/v1/render/image/public/",
+    "/api/storage/",
+    "/api/storage-render/",
+  ];
+  for (const marker of markers) {
+    const idx = pathname.indexOf(marker);
+    if (idx !== -1) return pathname.slice(idx + marker.length);
+  }
+  return null;
+};
+
 export const getOptimizedImageUrl = (
   url: string | null | undefined,
   opts: ImageOptimizeOptions = {}
@@ -64,14 +78,12 @@ export const getOptimizedImageUrl = (
 
   try {
     const parsed = new URL(raw, "https://placeholder.local");
-    const marker = "/storage/v1/object/public/";
-    const idx = parsed.pathname.indexOf(marker);
-    if (idx === -1) {
-      // Non-Supabase (or already transformed) — return proxied original.
+    const objectPath = storageObjectPath(parsed.pathname);
+    if (!objectPath) {
+      // Non-storage images keep their existing proxy/fallback behaviour.
       return getProxiedAssetUrl(raw);
     }
 
-    const objectPath = parsed.pathname.slice(idx + marker.length);
     const params = new URLSearchParams();
     if (width) params.set("width", String(width));
     if (height) params.set("height", String(height));
@@ -83,10 +95,31 @@ export const getOptimizedImageUrl = (
     if (canUseSameOriginProxy()) {
       return `/api/storage-render/${objectPath}${qs ? `?${qs}` : ""}`;
     }
+    // A relative proxy path on a preview host has no usable origin to transform.
+    if (parsed.origin === "https://placeholder.local") return getProxiedAssetUrl(raw);
     return `${parsed.origin}/storage/v1/render/image/public/${objectPath}${qs ? `?${qs}` : ""}`;
   } catch {
     return getProxiedAssetUrl(raw);
   }
+};
+
+/** Convert storage-backed images embedded in article HTML to WebP, retaining the original for error recovery. */
+export const optimizeHtmlImages = (html: string, opts: ImageOptimizeOptions = {}): string => {
+  if (!html || typeof DOMParser === "undefined") return html;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  let changed = false;
+  doc.querySelectorAll("img[src]").forEach((img) => {
+    const original = img.getAttribute("src") || "";
+    const optimized = getOptimizedImageUrl(original, { width: 1200, quality: 80, resize: "contain", ...opts });
+    if (!optimized || optimized === original) return;
+    img.setAttribute("data-original-src", original);
+    img.setAttribute("src", optimized);
+    // An original JPEG/PNG srcset would otherwise override the converted src.
+    img.removeAttribute("srcset");
+    img.removeAttribute("sizes");
+    changed = true;
+  });
+  return changed ? doc.body.innerHTML : html;
 };
 
 const SUPABASE_ORIGIN = (() => {

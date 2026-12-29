@@ -411,6 +411,15 @@ Deno.serve(async (req) => {
       return jsonResponse({ facebook_post: { status: result.status, url: result.url, error: result.error } });
     }
 
+    // Shares a recently published article that is not on X yet; the same atomic claim prevents duplicate posts.
+    if (resource === "articles/share-x" && req.method === "POST") {
+      const id = url.searchParams.get("id");
+      if (!id || !ObjectId.isValid(id)) return jsonError("id required", 400);
+      const result = await shareArticleToX(db.collection("articles"), new ObjectId(id), { ...facebookDeps(), pollAttempts: 10 });
+      if (!result) return jsonError("This article is already on X, is not published, or is older than three days", 409);
+      return jsonResponse({ twitter_post: { status: result.status, url: result.url, error: result.error } });
+    }
+
     if (resource === "articles") {
       // Runs after the response so a slow or failing Facebook post never delays or blocks saving.
       const shareOnFacebook = (_id: ObjectId) => {

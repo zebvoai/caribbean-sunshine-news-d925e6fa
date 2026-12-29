@@ -130,6 +130,20 @@ const AdminArticlesPage = () => {
     }
   };
 
+  const retryX = async (article: MongoArticle) => {
+    setSharingId(article.id);
+    try {
+      const { twitter_post } = await mongoApi.shareArticleOnX(article.id);
+      queryClient.setQueryData<MongoArticle[]>(listKey, (prev = []) => prev.map((a) => (a.id === article.id ? { ...a, twitter_post } : a)));
+      if (twitter_post.status === "failed") toast.error(twitter_post.error || "X post failed");
+      else toast.success("Shared on X");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not share on X");
+    } finally {
+      setSharingId(null);
+    }
+  };
+
   const deleteArticle = async (article: MongoArticle) => {
     setDeleting(true);
     try {
@@ -297,7 +311,15 @@ const AdminArticlesPage = () => {
                           {article.twitter_post.status === "posted" && (article.twitter_post.url
                             ? <a href={article.twitter_post.url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">Shared on X</a>
                             : "Shared on X")}
-                          {article.twitter_post.status === "failed" && <span className="font-medium text-destructive">X share failed: {article.twitter_post.error || "Please try again"}</span>}
+                          {article.twitter_post.status === "failed" && (
+                            <>
+                              <span className="font-medium text-destructive">X share failed: {article.twitter_post.error || "Please try again"}</span>
+                              {" "}
+                              <button type="button" data-testid="retry-x-share" disabled={sharingId === article.id} onClick={() => retryX(article)} className="font-medium text-primary underline disabled:opacity-50">
+                                {sharingId === article.id ? "Trying…" : "Try again"}
+                              </button>
+                            </>
+                          )}
                         </span>
                       )}
                       {article.facebook_post && (

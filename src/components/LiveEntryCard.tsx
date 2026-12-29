@@ -3,7 +3,7 @@ import { Pin, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import type { LiveBlogEntry } from "@/lib/mongoApi";
 import { splitLiveEntry } from "@/lib/liveEntry";
-import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
 import InlineArticleBody from "@/components/InlineArticleBody";
 
 interface Props {
@@ -63,13 +63,21 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
             <DialogTrigger asChild>
               <button type="button" aria-label={photos.length > 1 ? `Open photo preview ${index + 1}` : "Open photo preview"} className="mx-auto block max-w-full rounded-lg cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <img
-            src={getProxiedAssetUrl(photo.url)}
+            src={getOptimizedImageUrl(photo.url, { width: 900, format: "webp", quality: 78 })}
             alt={photo.alt || ""}
             loading="lazy"
             decoding="async"
             className="mx-auto block h-auto max-h-[280px] sm:max-h-[320px] w-auto max-w-full rounded-lg object-contain"
             referrerPolicy="no-referrer"
-            onError={(e) => { if (!retryImageFallback(e.currentTarget)) e.currentTarget.style.display = "none"; }}
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.dataset.originalTried) {
+                img.dataset.originalTried = "true";
+                img.src = getProxiedAssetUrl(photo.url);
+                return;
+              }
+              if (!retryImageFallback(img)) img.style.display = "none";
+            }}
           />
               </button>
             </DialogTrigger>
@@ -77,11 +85,19 @@ const LiveEntryCard = ({ entry, onShare }: Props) => {
               <DialogTitle className="sr-only">Photo preview</DialogTitle>
               <DialogDescription className="sr-only">Full photo from this live update.</DialogDescription>
               <img
-                src={getProxiedAssetUrl(photo.url)}
+                src={getOptimizedImageUrl(photo.url, { width: 1600, format: "webp", quality: 85 })}
                 alt={photo.alt || "Live update photo"}
                 className="mx-auto block h-auto max-h-[75dvh] w-auto max-w-full object-contain"
                 referrerPolicy="no-referrer"
-                onError={(e) => { retryImageFallback(e.currentTarget); }}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.originalTried) {
+                    img.dataset.originalTried = "true";
+                    img.src = getProxiedAssetUrl(photo.url);
+                    return;
+                  }
+                  retryImageFallback(img);
+                }}
               />
               {photo.caption && <p className="max-h-[10dvh] overflow-y-auto text-center text-sm text-muted-foreground">{photo.caption}</p>}
             </DialogContent>

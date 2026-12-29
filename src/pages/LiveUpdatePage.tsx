@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { mongoApi, MongoLiveUpdate, LiveBlogEntry } from "@/lib/mongoApi";
-import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
 import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
@@ -171,7 +171,9 @@ const LiveUpdatePage = () => {
   if (!update) return null;
 
   const isSample = update.id === "sample-live";
-  const coverSrc = update.cover_image_url ? getProxiedAssetUrl(update.cover_image_url) : null;
+  const coverSrc = update.cover_image_url
+    ? getOptimizedImageUrl(update.cover_image_url, { width: 1200, height: 675, format: "webp", quality: 78 })
+    : null;
   const pinnedEntries = entries.filter((e) => e.is_pinned);
   const authors = update.authors?.length ? update.authors : ["Dominica News"];
   const keyPoints = update.key_points?.filter(Boolean) || [];
@@ -321,7 +323,15 @@ const LiveUpdatePage = () => {
                 {...{ fetchpriority: "high" }}
                 className="aspect-video w-full rounded-xl object-cover"
                 referrerPolicy="no-referrer"
-                onError={(e) => { if (!retryImageFallback(e.currentTarget)) e.currentTarget.style.display = "none"; }}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.originalTried) {
+                    img.dataset.originalTried = "true";
+                    img.src = getProxiedAssetUrl(update.cover_image_url);
+                    return;
+                  }
+                  if (!retryImageFallback(img)) img.style.display = "none";
+                }}
               />
               {update.cover_caption && (
                 <figcaption className="mt-2 text-sm text-muted-foreground">{update.cover_caption}</figcaption>

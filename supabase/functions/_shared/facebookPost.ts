@@ -6,6 +6,7 @@ import { socialPostTiming, type SocialPlan } from "./socialPlan.ts";
 const ZERNIO_URL = "https://api.zernio.com/v2";
 const SITE_URL = "https://www.dominicanews.dm";
 const MAX_PHOTOS = 10;
+const PAGE_ID = "938215259383532";
 
 export interface FacebookPostResult {
   status: "sending" | "scheduled" | "posted" | "unconfirmed" | "failed";
@@ -76,7 +77,7 @@ interface Deps {
   socialPlan?: SocialPlan;
 }
 
-const failed = (error: string): FacebookPostResult => ({ status: "failed", url: null, error: error.slice(0, 200) });
+const failed = (error: string): FacebookPostResult => ({ status: "failed", url: null, error: error.replace(/zernio/gi, "social publishing service").slice(0, 200) });
 
 async function call(deps: Deps, path: string, init: RequestInit = {}) {
   // A hung request must not outlive the worker and leave the entry marked as still sending.
@@ -96,7 +97,7 @@ async function call(deps: Deps, path: string, init: RequestInit = {}) {
   try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
   if (!res.ok) {
     console.error(`Zernio request failed [${res.status}] ${path}: ${text.slice(0, 500)}`);
-    throw new Error(json?.error?.message || json?.message || `Zernio answered ${res.status}`);
+    throw new Error(json?.error?.message || json?.message || `Social publishing answered ${res.status}`);
   }
   return json;
 }
@@ -113,7 +114,7 @@ async function publishOnce(deps: Deps, accountId: string, post: { content: strin
     }),
   });
   const postId = created?.id;
-  if (!postId) return failed("Zernio did not return a post");
+  if (!postId) return failed("Social publishing did not return a post");
   if ("scheduledFor" in socialPostTiming(deps.socialPlan)) return { status: "scheduled", url: null, error: null, providerPostId: postId, scheduledFor: new Date(`${deps.socialPlan!.scheduledFor}-04:00`).toISOString() };
   const sleep = deps.sleep || ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   for (let i = 0; i < attempts; i++) {
@@ -132,13 +133,26 @@ async function publishOnce(deps: Deps, accountId: string, post: { content: strin
 
 /** Sends one prepared post. Never throws: a Facebook problem must not affect what was saved on the site. */
 async function publish(post: { content: string; mediaItems: unknown[] }, key: string, deps: Deps): Promise<FacebookPostResult> {
-  if (!deps.zernioKey) return failed("Zernio API key is not configured");
+  if (!deps.zernioKey) return failed("Social sharing is not configured");
   try {
-    const accounts = await call(deps, "/accounts?platform=facebook&status=connected&search=938215259383532");
-    const matches = (accounts?.data || []).filter((account: any) =>
-      account.platformUserId?.endsWith(":page:938215259383532") && !account.needsReconnection);
+    const accounts = await call(deps, `/accounts?platform=facebook&status=connected&search=${PAGE_ID}`);
+    const rows = Array.isArray(accounts) ? accounts : Array.isArray(accounts?.data) ? accounts.data : [];
+    const matches = rows.filter((account: any) => {
+      const platformUserId = String(account.platformUserId || account.pageId || "");
+      return (!account.platform || account.platform === "facebook")
+        && (platformUserId === PAGE_ID || platformUserId.endsWith(`:${PAGE_ID}`))
+        && (!account.status || account.status === "connected")
+        && !account.needsReconnection;
+    });
     const accountId = matches.length === 1 ? matches[0].id : null;
-    if (!accountId) return failed("The Dominica News Facebook Page is unavailable or ambiguous in Zernio");
+    if (!accountId) {
+      console.error("Facebook account lookup did not find one active page", JSON.stringify({
+        received: rows.length,
+        matched: matches.length,
+        accounts: rows.map((account: any) => ({ id: account.id, platformUserId: account.platformUserId, status: account.status, needsReconnection: account.needsReconnection })),
+      }));
+      return failed("The Dominica News Facebook Page is not connected, needs reconnecting, or appears more than once");
+    }
     const attempts = deps.pollAttempts ?? 10;
     const result = await publishOnce(deps, accountId, post, key, attempts);
     // A photo Facebook rejects (too large, wrong format) must not stop the update itself.

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { TrendingUp, ArrowUpRight } from "lucide-react";
 import type { NewsArticle } from "@/data/newsData";
-import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
 
 interface TrendingItem extends NewsArticle {
   slug: string;
@@ -23,7 +23,9 @@ const TrendingSidebar = ({ articles }: { articles: TrendingItem[] }) => {
 
       <div className="space-y-0">
         {articles.slice(0, 5).map((article, i) => {
-          const imgSrc = getProxiedAssetUrl(article.image?.trim() ?? "");
+          const rawImage = article.image?.trim() ?? "";
+          const imgSrc = getOptimizedImageUrl(rawImage, { width: 128, height: 128, format: "webp", quality: 75 });
+          const originalSrc = getProxiedAssetUrl(rawImage);
           return (
             <Link
               key={article.slug}
@@ -55,7 +57,15 @@ const TrendingSidebar = ({ articles }: { articles: TrendingItem[] }) => {
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                    onError={(e) => { const img = e.target as HTMLImageElement; if (!retryImageFallback(img)) img.style.display = "none"; }}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (!img.dataset.originalTried) {
+                        img.dataset.originalTried = "true";
+                        img.src = originalSrc;
+                        return;
+                      }
+                      if (!retryImageFallback(img)) img.style.display = "none";
+                    }}
                   />
                 </div>
               )}

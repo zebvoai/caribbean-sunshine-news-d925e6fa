@@ -6,7 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import { mongoApi, MongoArticle } from "@/lib/mongoApi";
-import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
 
 const ARTICLES_PER_PAGE = 20;
 
@@ -130,7 +130,7 @@ const FeedPage = () => {
                   >
                     {a.cover_image_url && (
                       <img
-                        src={getProxiedAssetUrl(a.cover_image_url)}
+                        src={getOptimizedImageUrl(a.cover_image_url, { width: 288, height: 192, format: "webp", quality: 75 })}
                         alt={a.cover_image_alt || a.title}
                         width={144}
                         height={96}
@@ -138,6 +138,11 @@ const FeedPage = () => {
                         referrerPolicy="no-referrer"
                         onError={(e) => {
                           const img = e.currentTarget;
+                          if (!img.dataset.originalTried) {
+                            img.dataset.originalTried = "true";
+                            img.src = getProxiedAssetUrl(a.cover_image_url);
+                            return;
+                          }
                           if (retryImageFallback(img)) return;
                           if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
                           img.dataset.fallbackApplied = "true";

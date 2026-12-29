@@ -1,15 +1,15 @@
-import news1 from "@/assets/news-1.jpg";
-import news2 from "@/assets/news-2.jpg";
-import news3 from "@/assets/news-3.jpg";
-import news4 from "@/assets/news-4.jpg";
-import news5 from "@/assets/news-5.jpg";
-import news6 from "@/assets/news-6.jpg";
-import news7 from "@/assets/news-7.jpg";
-import news8 from "@/assets/news-8.jpg";
-import news9 from "@/assets/news-9.jpg";
-import news10 from "@/assets/news-10.jpg";
-import news11 from "@/assets/news-11.jpg";
-import news12 from "@/assets/news-12.jpg";
+import news1 from "@/assets/news-1.webp";
+import news2 from "@/assets/news-2.webp";
+import news3 from "@/assets/news-3.webp";
+import news4 from "@/assets/news-4.webp";
+import news5 from "@/assets/news-5.webp";
+import news6 from "@/assets/news-6.webp";
+import news7 from "@/assets/news-7.webp";
+import news8 from "@/assets/news-8.webp";
+import news9 from "@/assets/news-9.webp";
+import news10 from "@/assets/news-10.webp";
+import news11 from "@/assets/news-11.webp";
+import news12 from "@/assets/news-12.webp";
 
 export interface NewsArticle {
   id: number;

@@ -341,12 +341,17 @@ const Index = () => {
                   <div className="flex gap-5 items-start bg-card rounded-2xl p-5 border border-destructive/10 hover:border-destructive/25 hover:shadow-card-hover transition-all duration-500 card-lift">
                     {u.cover_image_url && (
                       <img
-                        src={getProxiedAssetUrl(u.cover_image_url)}
+                        src={getOptimizedImageUrl(u.cover_image_url, { width: 320, height: 224, format: "webp", quality: 75 })}
                         alt={u.cover_image_alt || u.title}
                         loading="lazy"
                         referrerPolicy="no-referrer"
                         onError={(e) => {
                           const img = e.currentTarget;
+                          if (!img.dataset.originalTried) {
+                            img.dataset.originalTried = "true";
+                            img.src = getProxiedAssetUrl(u.cover_image_url);
+                            return;
+                          }
                           if (retryImageFallback(img)) return;
                           if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
                           img.dataset.fallbackApplied = "true";

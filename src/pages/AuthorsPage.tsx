@@ -6,6 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import { mongoApi } from "@/lib/mongoApi";
+import { getOptimizedImageUrl, getProxiedAssetUrl } from "@/lib/networkProxy";
 
 const SITE = "https://www.dominicanews.dm";
 
@@ -111,11 +112,20 @@ const AuthorsPage = () => {
                   <div className="flex items-center gap-4 mb-4">
                     {a.avatar_url ? (
                       <img
-                        src={a.avatar_url}
+                        src={getOptimizedImageUrl(a.avatar_url, { width: 128, height: 128, format: "webp", quality: 78 })}
                         width={64}
                         height={64}
                         alt={`${a.full_name} — ${a.role || "reporter"} at Dominica News`}
                         loading="lazy"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (!img.dataset.originalTried) {
+                            img.dataset.originalTried = "true";
+                            img.src = getProxiedAssetUrl(a.avatar_url);
+                            return;
+                          }
+                          img.style.display = "none";
+                        }}
                         className="w-16 h-16 rounded-full object-cover border border-border"
                       />
                     ) : (

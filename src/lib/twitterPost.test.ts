@@ -65,6 +65,18 @@ describe("X publish-once rules", () => {
     expect(d.fetch).not.toHaveBeenCalled();
   });
 });
+describe("X account diagnostics", () => {
+  it("returns a provider-free error and logs the account response summary when no account matches", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await publishOnX({ content: "Headline\n\nhttps://www.dominicanews.dm/news/story", mediaItems: [] }, "x-test", deps("published", []));
+    expect(result.status).toBe("failed");
+    expect(result.error).toContain("not connected");
+    expect(result.error).not.toMatch(/zernio/i);
+    expect(log).toHaveBeenCalledWith("X account lookup did not find one active account", expect.stringContaining('"received":0'));
+    log.mockRestore();
+  });
+});
+
 describe("X captions and destination", () => {
   it("uses headline and canonical article link without attached photos", () => {
     expect(buildXArticlePost(article)).toEqual({ content: "DLP wins\n\nhttps://www.dominicanews.dm/news/dlp-wins", mediaItems: [] });

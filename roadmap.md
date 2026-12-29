@@ -86,3 +86,11 @@
 - [x] Automatic publisher skips stories in the Recycle Bin.
 - [x] Sign-in warns when AI features could not be switched on. Password check stays in the browser (owner's choice).
 
+
+# WebP image delivery
+- [x] Convert local JPEG story assets and serve stored JPEG/PNG images through WebP transformations with original-image fallbacks.
+- [x] Verify image formats and rendering on the homepage, article, live and author pages: all site-managed responses were WebP, with no managed JPEG/PNG responses.
+
+# Social sharing verification
+- [x] Add Facebook/X account-response diagnostics, provider-free failure messages and the X retry endpoint/button; 161 tests and the mocked browser retry passed, and mongo-api/auto-publish are deployed.
+- [ ] Confirm the next real Facebook/X retry against the connected accounts; no test post was sent.

@@ -7,7 +7,7 @@ const HANDLE = "dominicanewsdm";
 interface Deps { fetch: typeof fetch; zernioKey?: string; sleep?: (ms: number) => Promise<void>; pollAttempts?: number; socialPlan?: SocialPlan }
 interface Collection { findOne(filter: unknown): Promise<any>; updateOne(filter: unknown, update: unknown): Promise<{ modifiedCount: number }> }
 type Result = FacebookPostResult & { providerPostId?: string };
-const failure = (error: string): Result => ({ status: "failed", url: null, error: error.slice(0, 200) });
+const failure = (error: string): Result => ({ status: "failed", url: null, error: error.replace(/zernio/gi, "social publishing service").slice(0, 200) });
 
 /** Conservative weighted budget (every Unicode codepoint counts as two); never split the canonical URL. */
 export function conciseXCaption(headline: string, link: string): string {
@@ -43,20 +43,36 @@ async function call(deps: Deps, path: string, init: RequestInit = {}) {
   }
   let body: any;
   try { body = text ? JSON.parse(text) : null; } catch { body = null; }
-  if (!res.ok) throw new Error(body?.error?.message || body?.message || `Zernio answered ${res.status}`);
+  if (!res.ok) throw new Error(body?.error?.message || body?.message || `Social publishing answered ${res.status}`);
   return body;
 }
 
 export async function publishOnX(post: { content: string; mediaItems: unknown[] }, key: string, deps: Deps): Promise<Result> {
-  if (!deps.zernioKey) return failure("Zernio API key is not configured");
+  if (!deps.zernioKey) return failure("Social sharing is not configured");
   let providerPostId: string | undefined;
   try {
     const accounts = await call(deps, "/accounts?platform=twitter&status=connected&search=Dominicanewsdm");
-    const matches = (accounts?.data || []).filter((a: any) => a.platform === "twitter" && a.platformUserId === USER_ID && a.username?.replace(/^@/, "").toLowerCase() === HANDLE && !a.needsReconnection);
-    if (matches.length !== 1) return failure("@Dominicanewsdm is unavailable or ambiguous in Zernio");
+    const rows = Array.isArray(accounts) ? accounts : Array.isArray(accounts?.data) ? accounts.data : [];
+    const matches = rows.filter((a: any) => {
+      const platformUserId = String(a.platformUserId || "").split(":").pop();
+      const username = String(a.username || a.screenName || "").replace(/^@/, "").toLowerCase();
+      return (!a.platform || a.platform === "twitter" || a.platform === "x")
+        && platformUserId === USER_ID
+        && username === HANDLE
+        && (!a.status || a.status === "connected")
+        && !a.needsReconnection;
+    });
+    if (matches.length !== 1) {
+      console.error("X account lookup did not find one active account", JSON.stringify({
+        received: rows.length,
+        matched: matches.length,
+        accounts: rows.map((a: any) => ({ id: a.id, platform: a.platform, platformUserId: a.platformUserId, username: a.username || a.screenName, status: a.status, needsReconnection: a.needsReconnection })),
+      }));
+      return failure("@Dominicanewsdm is not connected, needs reconnecting, or appears more than once");
+    }
     const created = await call(deps, "/posts", { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ content: post.content, ...(post.mediaItems.length ? { mediaItems: post.mediaItems } : {}), platforms: [{ platform: "twitter", accountId: matches[0].id }], ...socialPostTiming(deps.socialPlan) }) });
     providerPostId = created?.id;
-    if (!providerPostId) return { status: "unconfirmed", url: null, error: "Zernio accepted the request without a post ID" };
+    if (!providerPostId) return { status: "unconfirmed", url: null, error: "Social publishing accepted the request without a post ID" };
     if ("scheduledFor" in socialPostTiming(deps.socialPlan)) return { status: "scheduled", url: null, error: null, providerPostId, scheduledFor: new Date(`${deps.socialPlan!.scheduledFor}-04:00`).toISOString() };
     for (let i = 0; i < (deps.pollAttempts ?? 10); i++) {
       await (deps.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(3000);

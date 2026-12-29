@@ -1,6 +1,6 @@
 // In-memory article data cache + intent prefetching for instant article opens.
 import { mongoApi } from "@/lib/mongoApi";
-import { getProxiedAssetUrl } from "@/lib/networkProxy";
+import { getOptimizedImageUrl } from "@/lib/networkProxy";
 
 const TTL = 5 * 60 * 1000;
 const data = new Map<string, { value: any; at: number }>();
@@ -23,7 +23,7 @@ export function fetchArticle(slug: string): Promise<any> {
         if (a?.cover_image_url) {
           const img = new Image();
           img.referrerPolicy = "no-referrer";
-          img.src = getProxiedAssetUrl(a.cover_image_url);
+          img.src = getOptimizedImageUrl(a.cover_image_url, { width: 1200, format: "webp", quality: 75 });
         }
         return a;
       })

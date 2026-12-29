@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, cleanup, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import AdminArticlesPage from "./AdminArticlesPage";
 import { mongoApi } from "@/lib/mongoApi";
 
-vi.mock("@/lib/mongoApi", () => ({ mongoApi: { getArticles: vi.fn(), getCategories: vi.fn(), updateArticle: vi.fn() } }));
+vi.mock("@/lib/mongoApi", () => ({ mongoApi: { getArticles: vi.fn(), getCategories: vi.fn(), updateArticle: vi.fn(), shareArticleOnX: vi.fn() } }));
 vi.mock("@/hooks/useAdminCounts", () => ({ ADMIN_COUNTS_KEY: ["admin-counts"], useAdminCounts: () => ({ data: { drafts: 0, scheduled: 0, live: 0 } }) }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 describe("Published list breaking button", () => {
@@ -26,5 +26,19 @@ describe("Published list breaking button", () => {
     await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "false"));
     expect(mongoApi.updateArticle).toHaveBeenLastCalledWith("story-1", { is_breaking: false });
     expect(article.publication_status).toBe("published");
+  });
+});
+
+describe("Published list X retry", () => {
+  it("retries a failed X share in place", async () => {
+    const article = { id: "story-1", title: "Road repairs begin in Roseau", slug: "road-repairs", publication_status: "published", twitter_post: { status: "failed", error: "Account unavailable", url: null } };
+    vi.mocked(mongoApi.getArticles).mockResolvedValue([article] as never);
+    vi.mocked(mongoApi.getCategories).mockResolvedValue([]);
+    vi.mocked(mongoApi.shareArticleOnX).mockResolvedValue({ twitter_post: { status: "posted", url: "https://x.com/Dominicanewsdm/status/1", error: null } });
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><AdminArticlesPage /></TooltipProvider></QueryClientProvider></MemoryRouter>);
+    const status = await screen.findByTestId("article-x-status");
+    fireEvent.click(within(status).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(mongoApi.shareArticleOnX).toHaveBeenCalledWith("story-1"));
+    await waitFor(() => expect(status).toHaveTextContent("Shared on X"));
   });
 });

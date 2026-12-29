@@ -532,7 +532,7 @@ const ArticlePage = () => {
         {article.cover_image_url && (
           <figure className="mb-12 -mx-4 md:mx-0 md:rounded-2xl overflow-hidden shadow-card-hover">
             <img
-              src={getProxiedAssetUrl(article.cover_image_url)}
+              src={getOptimizedImageUrl(article.cover_image_url, { width: 1200, format: "webp", quality: 75 })}
               srcSet={[480, 800, 1200].map((w) => `${getOptimizedImageUrl(article.cover_image_url, { width: w, format: "webp", quality: 75 })} ${w}w`).join(", ")}
               sizes="(max-width: 768px) 100vw, 768px"
               width={1200}
@@ -544,7 +544,13 @@ const ArticlePage = () => {
               onError={(e) => {
                 const img = e.currentTarget;
                 // Resized versions failed: drop them and fall back to the original file
-                if (img.hasAttribute("srcset")) { img.removeAttribute("srcset"); img.removeAttribute("sizes"); return; }
+                if (!img.dataset.originalTried) {
+                  img.dataset.originalTried = "true";
+                  img.removeAttribute("srcset");
+                  img.removeAttribute("sizes");
+                  img.src = getProxiedAssetUrl(article.cover_image_url);
+                  return;
+                }
                 if (retryImageFallback(img)) return;
                 if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
                 img.dataset.fallbackApplied = "true";
@@ -638,7 +644,7 @@ const ArticlePage = () => {
               <div className="shrink-0">
                 {article.authors.avatar_url ? (
                   <img
-                    src={getProxiedAssetUrl(article.authors.avatar_url)}
+                    src={getOptimizedImageUrl(article.authors.avatar_url, { width: 160, height: 160, format: "webp", quality: 78 })}
                     alt={article.authors.full_name}
                     width={80}
                     height={80}
@@ -646,6 +652,11 @@ const ArticlePage = () => {
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       const img = e.currentTarget;
+                      if (!img.dataset.originalTried) {
+                        img.dataset.originalTried = "true";
+                        img.src = getProxiedAssetUrl(article.authors.avatar_url);
+                        return;
+                      }
                       if (img.dataset.fallbackApplied === "true") { img.style.display = "none"; return; }
                       img.dataset.fallbackApplied = "true";
                       img.src = "/placeholder.svg";

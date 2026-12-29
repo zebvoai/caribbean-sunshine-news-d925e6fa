@@ -6,7 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import NavBar from "@/components/NavBar";
 import SiteFooter from "@/components/SiteFooter";
 import { mongoApi, MongoLiveUpdate } from "@/lib/mongoApi";
-import { getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
+import { getOptimizedImageUrl, getProxiedAssetUrl, retryImageFallback } from "@/lib/networkProxy";
 import { Radio } from "lucide-react";
 
 const formatDate = (iso: string) =>
@@ -29,12 +29,17 @@ const LiveUpdateCard = ({ update }: { update: MongoLiveUpdate }) => (
     <div className="rounded-lg border border-border bg-card overflow-hidden hover:shadow-md transition-shadow">
       {update.cover_image_url && (
         <img
-          src={getProxiedAssetUrl(update.cover_image_url)}
+          src={getOptimizedImageUrl(update.cover_image_url, { width: 640, format: "webp", quality: 75 })}
           alt={update.cover_image_alt || update.title}
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={(e) => {
             const img = e.currentTarget;
+            if (!img.dataset.originalTried) {
+              img.dataset.originalTried = "true";
+              img.src = getProxiedAssetUrl(update.cover_image_url);
+              return;
+            }
             if (retryImageFallback(img)) return;
             if (img.dataset.fallbackApplied === "true") {
               img.style.display = "none";
